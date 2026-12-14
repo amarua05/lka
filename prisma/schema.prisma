@@ -1,0 +1,272 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ---------- Enums ----------
+
+enum Continent {
+  EUROPE
+  SOUTH_AMERICA
+  NORTH_AMERICA
+  AFRICA
+  ASIA
+  OCEANIA
+  OTHERS
+}
+
+enum Kit {
+  HOME
+  AWAY
+  THIRD
+  OTHER
+}
+
+enum Version {
+  AUTHENTIC
+  REPLICA
+}
+
+enum Condition {
+  NEW_WITH_TAGS
+  USED
+  VINTAGE
+}
+
+enum Size {
+  XS
+  S
+  M
+  L
+  XL
+  XXL
+}
+
+// Every jersey is unique, so there is no stock count: it is either for sale or sold.
+enum JerseyStatus {
+  AVAILABLE
+  SOLD
+}
+
+enum OrderStatus {
+  PENDING_VERIFICATION // created, waiting for the emailed code
+  CONFIRMED            // email verified, jerseys marked SOLD
+  SHIPPED
+  DELIVERED            // cash collected by the post office
+  CANCELLED
+  REFUSED              // customer refused the parcel, jerseys go back on sale
+  EXPIRED              // never verified
+}
+
+enum Currency {
+  EUR
+  MKD
+  ALL
+}
+
+enum AdminRole {
+  OWNER
+  STAFF
+}
+
+// ---------- Geography, leagues, teams ----------
+
+model ShippingZone {
+  code       String    @id // "EUROPE" | "WORLD"
+  name       String
+  priceCents Int // flat price per order, in euro cents
+  countries  Country[]
+}
+
+model Country {
+  id        Int          @id @default(autoincrement())
+  name      String       @unique
+  continent Continent? // null for countries we only ship to
+  shippable Boolean      @default(false) // appears in the checkout country list
+  zoneCode  String
+  zone      ShippingZone @relation(fields: [zoneCode], references: [code])
+  leagues   League[]
+  teams     Team[]
+  orders    Order[]
+}
+
+model League {
+  id        Int     @id @default(autoincrement())
+  name      String // "Premier League", "National team", ...
+  countryId Int
+  country   Country @relation(fields: [countryId], references: [id])
+  teams     Team[]
+
+  @@unique([countryId, name])
+}
+
+model Team {
+  id         Int      @id @default(autoincrement())
+  name       String   @unique
+  slug       String   @unique
+  countryId  Int
+  country    Country  @relation(fields: [countryId], references: [id])
+  leagueId   Int
+  league     League   @relation(fields: [leagueId], references: [id])
+  isNational Boolean  @default(false)
+  popular    Boolean  @default(false) // listed first in the admin team search
+  colorHex   String? // used for placeholder art when a jersey has no photo
+  jerseys    Jersey[]
+
+  @@index([popular])
+}
+
+// ---------- Catalogue ----------
+
+model Jersey {
+  id           String       @id @default(cuid())
+  slug         String       @unique
+  teamId       Int
+  team         Team         @relation(fields: [teamId], references: [id])
+  season       String // "2001/02" or "1998", shown to customers
+  seasonStart  Int // 2001, used for sorting and the year filter
+  kit          Kit
+  version      Version
+  size         Size
+  condition    Condition
+  priceCents   Int // euro cents
+  playerName   String?
+  playerNumber String?
+  status       JerseyStatus @default(AVAILABLE)
+  hidden       Boolean      @default(false) // admin can hide sold or draft items
+  images       JerseyImage[]
+  orderItems   OrderItem[]
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@index([status, hidden])
+  @@index([teamId])
+  @@index([seasonStart])
+}
+
+model JerseyImage {
+  id       String @id @default(cuid())
+  jerseyId String
+  jersey   Jersey @relation(fields: [jerseyId], references: [id], onDelete: Cascade)
+  url      String
+  publicId String // Cloudinary id, needed to delete the file
+  position Int    @default(0)
+
+  @@index([jerseyId, position])
+}
+
+// ---------- Orders ----------
+
+model Order {
+  id              String      @id @default(cuid())
+  number          Int         @unique @default(autoincrement())
+  status          OrderStatus @default(PENDING_VERIFICATION)
+  locale          String // "en" | "mk" | "sq", used for emails
+
+  // money (the site is priced in EUR; the customer also sees MKD or ALL)
+  currency        Currency
+  fxRate          Decimal     @db.Decimal(12, 4) // rate used at checkout
+  subtotalCents   Int
+  shippingCents   Int
+  totalCents      Int
+  displayTotal    Decimal     @db.Decimal(12, 2) // what the customer pays in `currency`
+
+  // customer
+  name            String
+  email           String
+  phone           String
+  countryId       Int
+  country         Country     @relation(fields: [countryId], references: [id])
+  address1        String
+  address2        String?
+  city            String
+  postalCode      String
+  region          String?
+
+  trackingNumber  String?
+  emailVerifiedAt DateTime?
+  shippedAt       DateTime?
+  deliveredAt     DateTime?
+
+  items           OrderItem[]
+  verifications   EmailVerification[]
+  events          OrderEvent[]
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@index([status])
+  @@index([email])
+  @@index([createdAt])
+}
+
+model OrderItem {
+  id         String @id @default(cuid())
+  orderId    String
+  order      Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  jerseyId   String
+  jersey     Jersey @relation(fields: [jerseyId], references: [id])
+  title      String // snapshot, e.g. "Real Madrid 2001/02, L"
+  priceCents Int // snapshot
+
+  @@unique([orderId, jerseyId])
+  @@index([jerseyId])
+}
+
+model EmailVerification {
+  id         String    @id @default(cuid())
+  orderId    String
+  order      Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  codeHash   String // never store the raw code
+  expiresAt  DateTime
+  attempts   Int       @default(0)
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([orderId])
+}
+
+model OrderEvent {
+  id         String       @id @default(cuid())
+  orderId    String
+  order      Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  fromStatus OrderStatus?
+  toStatus   OrderStatus
+  note       String?
+  adminId    String? // null when the system did it
+  createdAt  DateTime     @default(now())
+
+  @@index([orderId])
+}
+
+// ---------- Settings, admin, abuse control ----------
+
+model FxRate {
+  currency Currency @id
+  perEuro  Decimal  @db.Decimal(12, 4) // e.g. MKD 61.5
+  roundTo  Int      @default(1) // MKD 10, ALL 100
+}
+
+model Setting {
+  key   String @id // "instagram", "facebook", ...
+  value Json
+}
+
+model AdminUser {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  role         AdminRole @default(STAFF)
+  createdAt    DateTime  @default(now())
+}
+
+model BlockedContact {
+  id        String   @id @default(cuid())
+  value     String   @unique // lowercase email or digits-only phone
+  reason    String?
+  createdAt DateTime @default(now())
+}
