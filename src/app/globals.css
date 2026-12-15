@@ -1,0 +1,186 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #efeeea;
+  --ink: #171717;
+  --mut: #5e5c57;
+  --line: #d8d6d0;
+  --card: #f7f6f2;
+  --acc: #171717;
+  --on: #efeeea;
+  --org: #7a776f;
+  --ok: #0b6b45;
+  --bad: #b3261e;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141413;
+    --ink: #ecebe6;
+    --mut: #a3a099;
+    --line: #2e2d2b;
+    --card: #1c1c1b;
+    --acc: #ecebe6;
+    --on: #141413;
+    --org: #9c9a93;
+    --ok: #4cc38a;
+    --bad: #ff7b7b;
+    color-scheme: dark;
+  }
+  :root:not([data-theme="light"]) .lgi {
+    filter: invert(1);
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #141413;
+  --ink: #ecebe6;
+  --mut: #a3a099;
+  --line: #2e2d2b;
+  --card: #1c1c1b;
+  --acc: #ecebe6;
+  --on: #141413;
+  --org: #9c9a93;
+  --ok: #4cc38a;
+  --bad: #ff7b7b;
+  color-scheme: dark;
+}
+:root[data-theme="dark"] .lgi {
+  filter: invert(1);
+}
+
+@theme {
+  --color-bg: var(--bg);
+  --color-ink: var(--ink);
+  --color-mut: var(--mut);
+  --color-line: var(--line);
+  --color-card: var(--card);
+  --color-acc: var(--acc);
+  --color-on: var(--on);
+  --color-org: var(--org);
+  --color-ok: var(--ok);
+  --color-bad: var(--bad);
+  --font-sans: var(--font-jost), system-ui, sans-serif;
+  --font-display: var(--font-cormorant), Georgia, serif;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+body {
+  font-family: var(--font-sans);
+}
+
+h1,
+h2,
+.stamp {
+  font-family: var(--font-display);
+  font-weight: 600;
+}
+
+:focus-visible {
+  outline: 3px solid var(--org);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* vector-effect keeps strokes a constant screen-pixel width regardless of each
+   continent's very different viewBox scale — without it a stroke-width tuned for
+   one viewBox is either invisible or way too thick on another. */
+.rg polygon {
+  fill: var(--line);
+  stroke: var(--bg);
+  stroke-width: 1.25;
+  vector-effect: non-scaling-stroke;
+}
+.rg.on polygon {
+  fill: var(--ok);
+  cursor: pointer;
+}
+.rg.on:hover polygon,
+.rg.on:focus polygon {
+  fill: var(--org);
+}
+.rg:focus {
+  outline: none;
+}
+.rg.on:focus-visible polygon {
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.bk polygon {
+  fill: var(--line);
+  opacity: 0.55;
+  stroke: var(--bg);
+  stroke-width: 1.25;
+  vector-effect: non-scaling-stroke;
+}
+
+.ft {
+  font: 600 18px var(--font-display), Georgia, serif;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+/* Logo: three overlapping letter-blocks that expand to the full wordmark on hover.
+   Collapsed by default; @media(hover:hover) keeps touch devices from ever triggering it. */
+.logo-mk {
+  display: inline-flex;
+  align-items: baseline;
+  font: 700 26px/1 var(--font-display), Georgia, serif;
+  color: var(--ink);
+}
+.logo-w {
+  display: inline-flex;
+  align-items: baseline;
+  margin-right: -0.3em;
+  transition: margin 0.35s ease;
+}
+.logo-w:last-child {
+  margin-right: 0;
+}
+.logo-w i {
+  font: 500 14px/1 var(--font-sans);
+  font-style: normal;
+  max-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  white-space: nowrap;
+  letter-spacing: 0.01em;
+  transition:
+    max-width 0.35s ease,
+    opacity 0.25s ease;
+}
+@media (hover: hover) {
+  .logo-link:hover .logo-w,
+  .logo-link:focus-visible .logo-w {
+    margin-right: 0.18em;
+  }
+  .logo-link:hover .logo-w:last-child,
+  .logo-link:focus-visible .logo-w:last-child {
+    margin-right: 0;
+  }
+  .logo-link:hover .logo-w i,
+  .logo-link:focus-visible .logo-w i {
+    max-width: 6em;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .logo-w,
+  .logo-w i {
+    transition: none;
+  }
+}

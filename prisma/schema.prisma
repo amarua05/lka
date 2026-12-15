@@ -270,3 +270,14 @@ model BlockedContact {
   reason    String?
   createdAt DateTime @default(now())
 }
+
+// One row per attempt. DB-backed (not in-memory) so limits hold correctly across
+// serverless function instances. Rows older than the lookback window are harmless
+// noise and get swept by the expire-orders cron.
+model RateLimitHit {
+  id        String   @id @default(cuid())
+  key       String // e.g. "orders:ip:1.2.3.4" or "orders:email:a@b.com"
+  createdAt DateTime @default(now())
+
+  @@index([key, createdAt])
+}

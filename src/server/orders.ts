@@ -1,10 +1,10 @@
 import { z } from "zod";
 import { Currency, OrderStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { loadFx, toLocal } from "@/lib/money";
+import { loadFx, toLocal, formatMoney } from "@/lib/money";
 import { hashCode, newCode, safeEqual } from "@/lib/verification";
 import { sendMail } from "@/lib/email";
-import { cancelledMail, codeMail, shippedMail, type Locale } from "@/lib/templates";
+import { cancelledMail, codeMail, confirmedMail, shippedMail, type Locale } from "@/lib/templates";
 
 export class HttpError extends Error {
   constructor(public status: number, message: string) {
@@ -118,7 +118,33 @@ export async function verifyOrder(orderId: string, code: string) {
     }
     throw e;
   }
+
+  // Emails go out after the commit, same as changeStatus — a mail failure must never undo verification.
+  try {
+    const amount = formatMoney(Number(order.displayTotal), order.currency, order.locale);
+    const m = confirmedMail(order.locale as Locale, order.number, amount);
+    await sendMail(order.email, m.subject, m.html);
+  } catch (e) {
+    console.error("email failed", e);
+  }
+
   return { number: order.number };
+}
+
+/** Sweeps orders whose verification code expired without the customer ever completing it. No jersey changes needed — a jersey is only ever marked SOLD by a successful verify, so nothing was reserved. */
+export async function expireStalePendingOrders(): Promise<number> {
+  const stale = await prisma.order.findMany({
+    where: { status: "PENDING_VERIFICATION", verifications: { some: { expiresAt: { lt: new Date() } } } },
+    select: { id: true },
+  });
+  if (stale.length === 0) return 0;
+
+  const ids = stale.map((o) => o.id);
+  await prisma.$transaction([
+    prisma.order.updateMany({ where: { id: { in: ids } }, data: { status: "EXPIRED" } }),
+    prisma.orderEvent.createMany({ data: ids.map((orderId) => ({ orderId, fromStatus: "PENDING_VERIFICATION" as const, toStatus: "EXPIRED" as const })) }),
+  ]);
+  return ids.length;
 }
 
 const ALLOWED: Record<OrderStatus, OrderStatus[]> = {

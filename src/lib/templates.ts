@@ -8,6 +8,13 @@ export const codeMail = (l: Locale, code: string): Mail =>
     sq: { subject: `Kodi juaj për Lost Kits Archive: ${code}`, html: `<p>Kodi juaj i verifikimit është <b>${code}</b>. Skadon pas 10 minutash.</p>` },
   })[l];
 
+export const confirmedMail = (l: Locale, n: number, amount: string): Mail =>
+  ({
+    en: { subject: `Order #${n} confirmed`, html: `<p>Thank you — order #${n} is confirmed. Have <b>${amount}</b> ready in cash for the post office. We'll email your tracking number when it ships.</p>` },
+    mk: { subject: `Нарачката #${n} е потврдена`, html: `<p>Ви благодариме — нарачката #${n} е потврдена. Подгответе <b>${amount}</b> во готово за пошта. Ќе ви го испратиме бројот за следење штом пратката тргне.</p>` },
+    sq: { subject: `Porosia #${n} u konfirmua`, html: `<p>Faleminderit — porosia #${n} u konfirmua. Përgatitni <b>${amount}</b> me para në dorë për postën. Do t'ju dërgojmë numrin e gjurmimit kur të niset dërgesa.</p>` },
+  })[l];
+
 export const cancelledMail = (l: Locale, n: number): Mail =>
   ({
     en: { subject: `Your order #${n} was cancelled`, html: `<p>Your order #${n} has been cancelled. If you have questions, reply to this email.</p>` },
