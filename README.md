@@ -52,6 +52,17 @@ src/app/admin/                admin panel (plain English, no locale prefix)
 - `BlockedContact` has no admin UI yet.
 - New countries created via the admin "add new team" flow default to not-shippable — there's no UI yet for editing which countries are shippable or which shipping zone they belong to.
 
+## Database changes
+
+`npm run build` runs `prisma migrate deploy`, which applies any migrations in `prisma/migrations/` that the database hasn't had yet. To change the schema: edit `prisma/schema.prisma`, run `npm run db:migrate -- --name <what-changed>` locally, and commit the new migration folder. Never use `prisma db push` against the live database; it skips the migration history.
+
+**One-time step for a database created before this (with `db push`):** the first deploy fails with `P3005` (database not empty). Tell Prisma the existing tables already match the migrations, once, using that database's `DIRECT_URL`:
+
+```
+npx prisma migrate resolve --applied 20261215013935_init
+npx prisma migrate resolve --applied 20261215025836_rate_limit_hit
+```
+
 ## Hosting notes (check each provider's current terms)
 
 Database: Neon or Supabase free tier. Email: Resend free tier. Vercel's free Hobby plan is for non-commercial use, so for a business site compare Netlify, Cloudflare, or a paid Vercel plan. `vercel.json` wires up the expire-orders cron for Vercel; other hosts need their own scheduler pointed at the same URL with the `CRON_SECRET` bearer token.
