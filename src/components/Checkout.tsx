@@ -2,230 +2,222 @@
 
 import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { useApp } from "./AppProvider";
-import { toLocal, formatMoney } from "@/lib/money";
 import { buttonClasses } from "@/lib/button-styles";
+import { useApp, useMoney } from "./AppProvider";
+import { CartRow, useCartLines } from "./CartLines";
+import { Notice } from "./Notice";
+import { Select } from "./Select";
 
-type Step = "shipping" | "code" | "done" | "gone";
-type CartLine = { id: string; priceCents: number; status: "AVAILABLE" | "SOLD" };
-type FormState = {
-  name: string;
-  email: string;
-  phone: string;
-  country: string;
-  address1: string;
-  address2: string;
-  city: string;
-  postalCode: string;
-  region: string;
+type Country = { name: string; zoneCode: string };
+type Order = { id: string; email: string; total: string; at: number; cart: string };
+
+const SAVED = "lka_order";
+const CODE_LIFETIME = 10 * 60 * 1000;
+const HOME_MARKETS = ["North Macedonia", "Albania", "Kosovo"];
+
+// The text for each error or rejected field the API reports. Anything not listed is our fault.
+const ERRORS: Record<string, string> = {
+  country: "sel",
+  phone: "pherr",
+  email: "emerr",
+  rate_limited: "errRate",
+  code: "bad",
+  wrong_code: "bad",
+  expired: "expired",
+  too_many_attempts: "expired",
+  already_processed: "expired",
 };
 
-const EMPTY_FORM: FormState = { name: "", email: "", phone: "", country: "", address1: "", address2: "", city: "", postalCode: "", region: "" };
-const inputClass = "mt-1 w-full rounded-md border border-line bg-card px-3.5 py-2.5 text-ink placeholder:text-mut";
+async function post(url: string, body: object) {
+  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+  const data = (await res?.json().catch(() => null)) ?? {};
+  return { ok: !!res?.ok, data };
+}
 
-// Shipping form -> POST /api/orders -> 6-digit code step -> POST /api/orders/[id]/verify ->
-// done/gone, following the real backend's createOrder/verifyOrder contract exactly.
-export function Checkout({
-  countries,
-  zones,
-}: {
-  countries: { name: string; zoneCode: string }[];
-  zones: { code: string; priceCents: number }[];
-}) {
+function Field({ label, className = "", ...props }: React.InputHTMLAttributes<HTMLInputElement> & { label: string }) {
+  return (
+    <label className={`block ${className}`}>
+      {label}
+      <input className="field mt-1.5" {...props} />
+    </label>
+  );
+}
+
+export function Checkout({ countries }: { countries: Country[] }) {
   const t = useTranslations();
   const locale = useLocale();
-  const { cart, currency, fx, clearCart } = useApp();
+  const money = useMoney();
+  const { ready, cart, currency, shipping, clearCart } = useApp();
+  const lines = useCartLines();
 
-  const [step, setStep] = useState<Step>("shipping");
-  const [lines, setLines] = useState<CartLine[]>([]);
-  const [form, setForm] = useState<FormState>(EMPTY_FORM);
-  const [error, setError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const [orderId, setOrderId] = useState<string | null>(null);
-  const [code, setCode] = useState("");
+  const [step, setStep] = useState<"form" | "code" | "gone" | "done">("form");
+  const [country, setCountry] = useState("");
+  const [order, setOrder] = useState<Order | null>(null);
+  const [number, setNumber] = useState(0);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
+  // Phones often reload this tab while the customer is in their mail app, so pick up at the code step.
+  // Not if the cart has changed since: the code would confirm the old order, without the new shirts.
   useEffect(() => {
-    if (cart.length === 0) return;
-    fetch(`/api/jerseys?ids=${cart.join(",")}`)
-      .then((r) => r.json())
-      .then(setLines);
-  }, [cart]);
+    if (!ready) return;
+    const saved = JSON.parse(sessionStorage.getItem(SAVED) ?? "null") as Order | null;
+    if (saved && saved.cart === cart.join() && Date.now() - saved.at < CODE_LIFETIME) {
+      setOrder(saved);
+      setStep("code");
+    }
+  }, [ready]);
 
-  const subtotalCents = lines.filter((l) => l.status === "AVAILABLE").reduce((a, l) => a + l.priceCents, 0);
-  const selectedZone = countries.find((c) => c.name === form.country)?.zoneCode;
-  const shippingCents = zones.find((z) => z.code === selectedZone)?.priceCents ?? 0;
-  const totalCents = subtotalCents + shippingCents;
-  const money = (cents: number) => formatMoney(toLocal(cents, currency, fx), currency, locale);
+  // Each step replaces the page, so start it at the top. The code step focuses its own field.
+  useEffect(() => {
+    if (step === "form") return;
+    window.scrollTo(0, 0);
+    if (step !== "code") document.getElementById("main")?.focus({ preventScroll: true });
+  }, [step]);
 
-  const field = (key: keyof FormState) => ({
-    value: form[key],
-    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm((f) => ({ ...f, [key]: e.target.value })),
-  });
+  const items = Array.isArray(lines) ? lines.filter((l) => l.status === "AVAILABLE") : [];
+  const subtotal = items.reduce((sum, l) => sum + l.priceCents, 0);
+  const zone = countries.find((c) => c.name === country)?.zoneCode;
+  const total = zone && items.length ? money(subtotal + shipping[zone]) : "";
+  const due = step === "code" ? order!.total : total;
 
-  if (cart.length === 0 && step === "shipping") {
-    return <p className="text-mut">{t("empty")}</p>;
-  }
-
-  async function submitShipping(e: React.FormEvent) {
+  async function send(e: React.FormEvent<HTMLFormElement>, url: string, extra: object) {
     e.preventDefault();
-    setError(null);
-    setSubmitting(true);
-    try {
-      const res = await fetch("/api/orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, jerseyIds: cart, currency, locale }),
-      });
-      const data = await res.json();
-      if (res.ok) {
-        setOrderId(data.orderId);
-        setStep("code");
-      } else if (data.error === "unavailable") {
-        setStep("gone");
-      } else if (data.error === "country") {
-        setError(t("sel"));
-      } else if (data.error === "validation") {
-        setError(data.issues?.[0]?.message ?? t("pherr"));
-      } else {
-        setError(t("pherr"));
-      }
-    } finally {
-      setSubmitting(false);
+    const fields = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
+    setError("");
+    setBusy(true);
+    const { ok, data } = await post(url, { ...fields, ...extra });
+    setBusy(false);
+    if (data.error === "unavailable" || data.error === "sold_out") {
+      sessionStorage.removeItem(SAVED);
+      setStep("gone");
+    } else if (!ok) {
+      setError(t(ERRORS[data.issues?.[0]?.path[0] ?? data.error] ?? "errServer"));
+    } else {
+      return { fields, data };
     }
   }
 
-  async function submitCode(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setSubmitting(true);
-    try {
-      const res = await fetch(`/api/orders/${orderId}/verify`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code }),
-      });
-      const data = await res.json();
-      if (res.ok) {
-        clearCart();
-        setStep("done");
-      } else if (data.error === "sold_out") {
-        clearCart();
-        setStep("gone");
-      } else {
-        setError(t("bad"));
-      }
-    } finally {
-      setSubmitting(false);
-    }
+  async function submitForm(e: React.FormEvent<HTMLFormElement>) {
+    const sent = await send(e, "/api/orders", { jerseyIds: items.map((l) => l.id), currency, locale });
+    if (!sent) return;
+    const next = { id: sent.data.orderId, email: sent.fields.email, total, at: Date.now(), cart: cart.join() };
+    sessionStorage.setItem(SAVED, JSON.stringify(next));
+    setOrder(next);
+    setStep("code");
+  }
+
+  async function submitCode(e: React.FormEvent<HTMLFormElement>) {
+    const sent = await send(e, `/api/orders/${order!.id}/verify`, {});
+    if (!sent) return;
+    sessionStorage.removeItem(SAVED);
+    setNumber(sent.data.number);
+    setStep("done");
+    clearCart();
   }
 
   if (step === "done") {
     return (
-      <div className="rounded-xl border border-line bg-card p-8 text-center">
-        <h2 className="font-display text-3xl font-bold text-ink">{t("done")}</h2>
-        <p className="mt-3 text-mut">{t("dmsg", { e: form.email, x: money(totalCents) })}</p>
-      </div>
+      <Notice title={`${t("done")} #${number}`} action={t("seeAll")}>
+        {t("dmsg", { e: order!.email, x: order!.total })}
+      </Notice>
     );
   }
+  if (step === "gone") return <Notice title={t("gone")} href="/cart" action={t("viewCart")} />;
+  if (ready && cart.length === 0) return <Notice title={t("empty")} action={t("seeAll")} />;
+  if (lines === "error") return <Notice title={t("errServer")} action={t("seeAll")} />;
 
-  if (step === "gone") {
-    return (
-      <div className="rounded-xl border border-line bg-card p-8 text-center">
-        <p className="text-bad">{t("gone")}</p>
-      </div>
-    );
-  }
-
-  if (step === "code") {
-    return (
-      <form onSubmit={submitCode} className="rounded-xl border border-line bg-card p-6 space-y-4">
-        <p className="text-mut">
-          {t("sent")} <span className="text-ink">{form.email}</span>
-        </p>
-        <label className="block text-sm text-ink">
-          {t("code")}
-          <input
-            inputMode="numeric"
-            pattern="\d{6}"
-            maxLength={6}
-            required
-            autoFocus
-            value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-            className={`${inputClass} text-center text-lg tracking-[0.3em]`}
-          />
-        </label>
-        {error && <p className="text-sm text-bad">{error}</p>}
-        <div className="flex items-center gap-3">
-          <button disabled={submitting} className={buttonClasses("primary")}>
-            {t("ver")}
-          </button>
-          <button type="button" onClick={() => setStep("shipping")} className={buttonClasses("ghost")}>
-            {t("back")}
-          </button>
-        </div>
-      </form>
-    );
-  }
+  const alert = error && (
+    <p role="alert" className="text-bad">
+      {error}
+    </p>
+  );
+  const options = (list: Country[]) => list.map((c) => <option key={c.name}>{c.name}</option>);
+  const abroad = countries.filter((c) => !HOME_MARKETS.includes(c.name));
 
   return (
-    <form onSubmit={submitShipping} className="rounded-xl border border-line bg-card p-6 space-y-3">
-      <h2 className="font-display text-3xl font-bold text-ink">{t("co")}</h2>
-      <p className="text-sm text-mut">{t("pay", { x: money(totalCents) })}</p>
+    <main id="main" className="wrap pb-20 pt-10">
+      <h1 className="text-3xl sm:text-4xl">{t("co")}</h1>
+      <div className="mt-6 grid gap-8 lg:grid-cols-[1fr_24rem] lg:gap-16">
+        {/* Kept in the page during the code step, so going back finds everything still filled in. */}
+        <form onSubmit={submitForm} hidden={step !== "form"} className="space-y-6">
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field label={t("nm")} name="name" autoComplete="name" required minLength={2} className="sm:col-span-2" />
+            <Field label={t("em")} name="email" type="email" autoComplete="email" required pattern="[^@\s]+@[^@\s]+\.[^@\s]+" title={t("emerr")} />
+            <Field label={t("ph")} name="phone" type="tel" autoComplete="tel" required pattern="\+?[\d\s\(\)\-]{7,20}" title={t("pherr")} placeholder="+389 70 123 456" />
+            <label className="block sm:col-span-2">
+              {t("cn")}
+              <Select look="field" name="country" autoComplete="country-name" required value={country} onChange={(e) => setCountry(e.target.value)} className="mt-1.5">
+                <option value="">{t("sel")}</option>
+                {options(countries.filter((c) => HOME_MARKETS.includes(c.name)))}
+                <optgroup label={`${t("Europe")} (${money(shipping.EUROPE)})`}>{options(abroad.filter((c) => c.zoneCode === "EUROPE"))}</optgroup>
+                <optgroup label={`${t("row")} (${money(shipping.WORLD)})`}>{options(abroad.filter((c) => c.zoneCode !== "EUROPE"))}</optgroup>
+              </Select>
+            </label>
+            <Field label={t("ad")} name="address1" autoComplete="address-line1" required minLength={3} className="sm:col-span-2" />
+            <Field label={t("ad2")} name="address2" autoComplete="address-line2" />
+            <Field label={t("reg")} name="region" autoComplete="address-level1" />
+            <Field label={t("ci")} name="city" autoComplete="address-level2" required />
+            <Field label={t("zip")} name="postalCode" autoComplete="postal-code" required minLength={2} />
+          </div>
+          {alert}
+          <button disabled={busy} className={buttonClasses("primary", { className: "w-full sm:w-auto" })}>
+            {t("send")}
+          </button>
+        </form>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block text-sm text-ink">
-          {t("nm")}
-          <input required {...field("name")} className={inputClass} />
-        </label>
-        <label className="block text-sm text-ink">
-          {t("ph")}
-          <input required pattern="^\+?[\d\s()-]{7,20}$" {...field("phone")} className={inputClass} />
-        </label>
+        {step === "code" && (
+          <form onSubmit={submitCode} className="max-w-md space-y-6">
+            <p className="text-lg">
+              {t("sent")} <strong className="font-medium">{order!.email}</strong>
+            </p>
+            <Field label={t("code")} name="code" inputMode="numeric" autoComplete="one-time-code" required pattern="\d{6}" maxLength={6} autoFocus />
+            {alert}
+            <div className="flex flex-wrap gap-5">
+              <button disabled={busy} className={buttonClasses("primary")}>
+                {t("ver")}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setError("");
+                  setStep("form");
+                }}
+                className={buttonClasses("ghost")}
+              >
+                {t("back")}
+              </button>
+            </div>
+          </form>
+        )}
+
+        <aside className="order-first h-fit rounded-sm border border-line bg-card px-5 pb-5 lg:sticky lg:top-24 lg:order-none">
+          <ul className="divide-y divide-line">
+            {items.map((l) => (
+              <CartRow key={l.id} line={l} />
+            ))}
+          </ul>
+          {step === "form" && items.length > 0 && (
+            <dl className="space-y-2 border-t border-line pt-4">
+              <div className="flex justify-between gap-4">
+                <dt>{t("sub")}</dt>
+                <dd>{money(subtotal)}</dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt>{t("ship")}</dt>
+                <dd className={zone ? "" : "text-mut"}>{zone ? money(shipping[zone]) : t("sel")}</dd>
+              </div>
+              {total && (
+                <div className="flex justify-between gap-4 text-lg font-medium">
+                  <dt>{t("tot")}</dt>
+                  <dd>{total}</dd>
+                </div>
+              )}
+            </dl>
+          )}
+          {due && <p className="mt-4 text-mut">{t("pay", { x: due })}</p>}
+        </aside>
       </div>
-      <label className="block text-sm text-ink">
-        {t("em")}
-        <input type="email" required {...field("email")} className={inputClass} />
-      </label>
-      <label className="block text-sm text-ink">
-        {t("cn")}
-        <select required {...field("country")} className={`${inputClass} cursor-pointer`}>
-          <option value="">{t("sel")}</option>
-          {countries.map((c) => (
-            <option key={c.name} value={c.name}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="block text-sm text-ink">
-        {t("ad")}
-        <input required {...field("address1")} className={inputClass} />
-      </label>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block text-sm text-ink">
-          {t("ad2")}
-          <input {...field("address2")} className={inputClass} />
-        </label>
-        <label className="block text-sm text-ink">
-          {t("reg")}
-          <input {...field("region")} className={inputClass} />
-        </label>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block text-sm text-ink">
-          {t("ci")}
-          <input required {...field("city")} className={inputClass} />
-        </label>
-        <label className="block text-sm text-ink">
-          {t("zip")}
-          <input required {...field("postalCode")} className={inputClass} />
-        </label>
-      </div>
-      {error && <p className="text-sm text-bad">{error}</p>}
-      <button disabled={submitting} className={buttonClasses("primary", { className: "w-full sm:w-auto" })}>
-        {t("send")}
-      </button>
-    </form>
+    </main>
   );
 }

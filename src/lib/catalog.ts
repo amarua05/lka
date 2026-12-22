@@ -35,6 +35,11 @@ export const CONTINENT_LABEL: Record<Continent, string> = {
 
 export const SIZES: Size[] = ["XS", "S", "M", "L", "XL", "XXL"];
 
+/** Message keys for the fixed values a shirt can have. */
+export const KIT_KEY: Record<Kit, string> = { HOME: "home", AWAY: "away", THIRD: "third", OTHER: "oth" };
+export const VERSION_KEY: Record<Version, string> = { AUTHENTIC: "au", REPLICA: "re" };
+export const CONDITION_KEY: Record<Condition, string> = { NEW_WITH_TAGS: "new", USED: "used", VINTAGE: "vintage" };
+
 /** Filter keys, same order as the prototype's K=['c','k','l','t','y','s','p']. */
 export const FILTER_KEYS = ["c", "k", "l", "t", "y", "s", "p"] as const;
 export type FilterKey = (typeof FILTER_KEYS)[number];

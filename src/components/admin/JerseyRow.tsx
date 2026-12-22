@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatMoney } from "@/lib/money";
 import { buttonClasses } from "@/lib/button-styles";
@@ -57,22 +58,25 @@ export function JerseyRow({ jersey }: { jersey: AdminJersey }) {
   }
 
   return (
-    <article className="mb-3 rounded-xl border border-line bg-card p-4">
+    <article id={jersey.id} className="mb-3 rounded-sm border border-line bg-card p-4">
       <div className="flex items-center justify-between gap-3">
         <b>
           {jersey.teamName} {jersey.season}
         </b>
-        <span className={`rounded-full border border-current px-2.5 py-0.5 text-xs ${jersey.status === "SOLD" ? "text-bad" : "text-acc"}`}>
+        <span className={`mr-auto rounded-full border border-current px-2.5 py-0.5 text-xs ${jersey.status === "SOLD" ? "text-bad" : "text-acc"}`}>
           {jersey.status === "SOLD" ? "Sold" : "Available"}
           {jersey.hidden ? ", hidden" : ""}
         </span>
         <span className="text-ink">{formatMoney(jersey.priceCents / 100, "EUR", "en")}</span>
       </div>
       <p className="mt-1 text-sm text-mut">
-        {jersey.size}, {jersey.kit.toLowerCase()}, {jersey.version.toLowerCase()}, {jersey.condition.toLowerCase()}
+        {jersey.size}, {jersey.kit.toLowerCase()}, {jersey.version.toLowerCase()}, {jersey.condition.toLowerCase().replaceAll("_", " ")}
         {jersey.playerName || jersey.playerNumber ? `, ${jersey.playerName ?? ""} ${jersey.playerNumber ?? ""}` : ""}, {jersey.imageCount} photo(s)
       </p>
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <Link href={`/admin/jerseys/${jersey.id}`} className={buttonClasses("secondary")}>
+          Edit
+        </Link>
         <button disabled={busy} onClick={() => patch({ status: jersey.status === "SOLD" ? "AVAILABLE" : "SOLD" })} className={buttonClasses("secondary")}>
           {jersey.status === "SOLD" ? "Mark available" : "Mark sold"}
         </button>

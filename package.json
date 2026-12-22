@@ -6,6 +6,7 @@
     "dev": "next dev",
     "build": "prisma generate && prisma db push --skip-generate && next build",
     "start": "next start",
+    "test": "tsx --test \"src/**/*.test.ts\"",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",

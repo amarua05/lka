@@ -1,80 +1,42 @@
 "use client";
 
-import { useLocale, useMessages, useTranslations } from "next-intl";
-import { FILTER_KEYS, type FilterKey, type FilterState, type CatalogJersey, pillOptions, PRICE_BREAKPOINTS } from "@/lib/catalog";
-import { toLocal, formatMoney } from "@/lib/money";
-import { buttonClasses } from "@/lib/button-styles";
-import { useApp } from "./AppProvider";
+import { useTranslations } from "next-intl";
+import { FILTER_KEYS, type CatalogJersey, type FilterKey, type FilterState, pillOptions, PRICE_BREAKPOINTS } from "@/lib/catalog";
+import { useMoney } from "./AppProvider";
+import { Select } from "./Select";
 
 const LABEL_KEY: Record<FilterKey, string> = { c: "fc", k: "cn", l: "fl", t: "ft", y: "yr", s: "size", p: "price" };
 
-// Ported from the prototype's paint(): one horizontally-scrolling pill `<select>` per
-// filter key, each option's own count computed by matching every OTHER active filter.
-export function Filters({
-  jerseys,
-  filters,
-  onChange,
-  onClear,
-  resultCount,
-}: {
-  jerseys: CatalogJersey[];
-  filters: FilterState;
-  onChange: (key: FilterKey, value: string) => void;
-  onClear: () => void;
-  resultCount: number;
-}) {
+/** One select per filter. Each option's count already takes every other active filter into account. */
+export function Filters({ jerseys, filters, onChange }: { jerseys: CatalogJersey[]; filters: FilterState; onChange: (key: FilterKey, value: string) => void }) {
   const t = useTranslations();
-  const locale = useLocale();
-  const messages = useMessages() as Record<string, unknown>;
-  const { currency, fx } = useApp();
-  const hasActive = !!filters.q || FILTER_KEYS.some((k) => filters[k]);
-
-  const priceLabel = (bucket: string) => {
-    const money = (cents: number) => formatMoney(toLocal(cents, currency, fx), currency, locale);
-    if (bucket === "1") return `${t("under")} ${money(PRICE_BREAKPOINTS[0])}`;
-    if (bucket === "2") return `${money(PRICE_BREAKPOINTS[0])}–${money(PRICE_BREAKPOINTS[1])}`;
-    return `${money(PRICE_BREAKPOINTS[1])}+`;
-  };
+  const [low, high] = PRICE_BREAKPOINTS.map(useMoney());
+  const price: Record<string, string> = { "1": `${t("under")} ${low}`, "2": `${low} – ${high}`, "3": `${high}+` };
 
   const optionLabel = (key: FilterKey, value: string) => {
-    if (key === "c") return t(value);
-    if (key === "l") return value in messages ? t(value) : value;
-    if (key === "p") return priceLabel(value);
-    return value;
+    if (key === "p") return price[value];
+    return (key === "c" || key === "l") && t.has(value) ? t(value) : value;
   };
 
   return (
-    <div>
-      <div className="mb-2 flex gap-2 overflow-x-auto pb-2 [scrollbar-width:thin]">
-        {FILTER_KEYS.map((key) => {
-          const options = pillOptions(jerseys, filters, key);
-          const active = !!filters[key];
-          return (
-            <select
-              key={key}
-              value={filters[key] ?? ""}
-              onChange={(e) => onChange(key, e.target.value)}
-              aria-label={t(LABEL_KEY[key])}
-              className={buttonClasses("pill", { active, className: "w-auto max-w-[70vw] flex-none cursor-pointer" })}
-            >
-              <option value="">{t(LABEL_KEY[key])}</option>
-              {options.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {optionLabel(key, o.value)} ({o.count})
-                </option>
-              ))}
-            </select>
-          );
-        })}
-        {hasActive && (
-          <button onClick={onClear} className={buttonClasses("pill", { className: "flex-none border-dashed" })}>
-            {t("clear")}
-          </button>
-        )}
-      </div>
-      <p className="mb-2 text-sm text-mut" aria-live="polite">
-        {t("cnt", { n: resultCount })}
-      </p>
+    <div className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:-mx-6 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-7 lg:px-0">
+      {FILTER_KEYS.map((key) => (
+        <Select
+          key={key}
+          look={filters[key] ? "active" : "normal"}
+          className="w-36 flex-none lg:w-auto"
+          aria-label={t(LABEL_KEY[key])}
+          value={filters[key] ?? ""}
+          onChange={(e) => onChange(key, e.target.value)}
+        >
+          <option value="">{t(LABEL_KEY[key])}</option>
+          {pillOptions(jerseys, filters, key).map((o) => (
+            <option key={o.value} value={o.value}>
+              {optionLabel(key, o.value)} ({o.count})
+            </option>
+          ))}
+        </Select>
+      ))}
     </div>
   );
 }

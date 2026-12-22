@@ -1,7 +1,9 @@
+import { requireAdminPage } from "@/lib/admin-guard";
 import { prisma } from "@/lib/db";
 import { OrderCard, type AdminOrder } from "@/components/admin/OrderCard";
 
 export default async function AdminOrdersPage() {
+  await requireAdminPage();
   const rows = await prisma.order.findMany({
     include: { items: true, country: true },
     orderBy: { createdAt: "desc" },

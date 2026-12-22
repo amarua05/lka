@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Kit, Version, Size, Condition, JerseyStatus } from "@prisma/client";
+import { Kit, Version, Size, Condition, JerseyStatus, type JerseyImage, type Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { uploadJerseyImage, destroyImage } from "@/lib/cloudinary";
 import { HttpError } from "./orders";
@@ -18,7 +18,7 @@ function deriveSeasonStart(season: string): number {
   return Number(match[1]);
 }
 
-export const createJerseySchema = z.object({
+const jerseySchema = z.object({
   teamId: z.coerce.number().int(),
   season: z.string().trim().min(1).max(20),
   kit: z.nativeEnum(Kit),
@@ -41,34 +41,62 @@ async function uniqueSlug(base: string): Promise<string> {
   return slug;
 }
 
-export async function createJersey(raw: unknown, imageDataUris: string[]) {
-  const input = createJerseySchema.parse(raw);
+/** The form that adding and editing both send: the fields, plus `images` in display order (a file, or the id of a photo the shirt already has). */
+export async function readJerseyForm(req: Request) {
+  const form = await req.formData();
+  const photos = await Promise.all(
+    form
+      .getAll("images")
+      .filter((p) => typeof p === "string" || p.size > 0)
+      .map(async (p) => (typeof p === "string" ? p : `data:${p.type};base64,${Buffer.from(await p.arrayBuffer()).toString("base64")}`)),
+  );
+  return { raw: Object.fromEntries(form), photos };
+}
+
+async function parseJersey(raw: unknown) {
+  const input = jerseySchema.parse(raw);
   const team = await prisma.team.findUnique({ where: { id: input.teamId } });
   if (!team) throw new HttpError(400, "team");
+  return { team, fields: { ...input, seasonStart: deriveSeasonStart(input.season), playerName: input.playerName || null, playerNumber: input.playerNumber || null } };
+}
 
-  const seasonStart = deriveSeasonStart(input.season);
-  const slug = await uniqueSlug(`${team.slug}-${slugify(input.season)}-${input.kit.toLowerCase()}`);
+/** Uploads the new photos, keeps the ones the shirt already has, and returns them all in order. */
+async function storePhotos(photos: string[], current: JerseyImage[] = []) {
+  const saved = (photo: string) => current.find((img) => img.id === photo);
+  // Only file contents may reach the uploader: it would read any other string as a path or web address.
+  if (photos.some((p) => !p.startsWith("data:") && !saved(p))) throw new HttpError(409, "photos_changed");
+  const stored = await Promise.all(photos.map((p) => saved(p) ?? uploadJerseyImage(p)));
+  return stored.map(({ url, publicId }, position) => ({ url, publicId, position }));
+}
+
+/** Runs after the database is done: a leftover file is harmless, a shirt pointing at a deleted one is not. */
+async function destroyPhotos(images: JerseyImage[]) {
+  const results = await Promise.allSettled(images.map((img) => destroyImage(img.publicId)));
+  for (const r of results) if (r.status === "rejected") console.error("cloudinary destroy failed", r.reason);
+}
+
+export async function createJersey(raw: unknown, photos: string[]) {
+  const { team, fields } = await parseJersey(raw);
+  const slug = await uniqueSlug(`${team.slug}-${slugify(fields.season)}-${fields.kit.toLowerCase()}`);
 
   // Upload before writing anything to the DB: if a photo upload fails, nothing is
   // half-created (a partial DB write with a guessed-wrong slug is worse than a retry).
-  const uploaded = await Promise.all(imageDataUris.map((uri) => uploadJerseyImage(uri)));
+  const images = await storePhotos(photos);
+  return prisma.jersey.create({ data: { ...fields, slug, images: { create: images } } });
+}
 
-  return prisma.jersey.create({
-    data: {
-      slug,
-      teamId: team.id,
-      season: input.season,
-      seasonStart,
-      kit: input.kit,
-      version: input.version,
-      size: input.size,
-      condition: input.condition,
-      priceCents: input.priceCents,
-      playerName: input.playerName || null,
-      playerNumber: input.playerNumber || null,
-      images: { create: uploaded.map((img, position) => ({ url: img.url, publicId: img.publicId, position })) },
-    },
-  });
+/** Saves the whole form. The slug stays as it was, so links people already shared keep working. */
+export async function editJersey(id: string, raw: unknown, photos: string[]) {
+  const { fields } = await parseJersey(raw);
+  const jersey = await prisma.jersey.findUnique({ where: { id }, include: { images: true } });
+  if (!jersey) throw new HttpError(404, "not_found");
+
+  const images = await storePhotos(photos, jersey.images);
+  await prisma.$transaction([
+    prisma.jerseyImage.deleteMany({ where: { jerseyId: id } }),
+    prisma.jersey.update({ where: { id }, data: { ...fields, images: { create: images } } }),
+  ]);
+  await destroyPhotos(jersey.images.filter((img) => !photos.includes(img.id)));
 }
 
 const updateJerseySchema = z.object({
@@ -83,15 +111,19 @@ export async function updateJersey(id: string, raw: unknown) {
   return prisma.jersey.update({ where: { id }, data: input });
 }
 
+/** An expired order was never confirmed, so it isn't a sale to keep and doesn't stop a shirt from being deleted. */
+export const inRealOrder = { order: { status: { not: "EXPIRED" } } } satisfies Prisma.OrderItemWhereInput;
+
 export async function deleteJersey(id: string) {
-  const orderCount = await prisma.orderItem.count({ where: { jerseyId: id } });
+  const orderCount = await prisma.orderItem.count({ where: { jerseyId: id, ...inRealOrder } });
   if (orderCount > 0) throw new HttpError(409, "has_orders");
 
   const jersey = await prisma.jersey.findUnique({ where: { id }, include: { images: true } });
   if (!jersey) throw new HttpError(404, "not_found");
 
-  await prisma.jersey.delete({ where: { id } });
-
-  const results = await Promise.allSettled(jersey.images.map((img) => destroyImage(img.publicId)));
-  for (const r of results) if (r.status === "rejected") console.error("cloudinary destroy failed", r.reason);
+  await prisma.$transaction([
+    prisma.order.deleteMany({ where: { status: "EXPIRED", items: { some: { jerseyId: id } } } }),
+    prisma.jersey.delete({ where: { id } }),
+  ]);
+  await destroyPhotos(jersey.images);
 }

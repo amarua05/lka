@@ -1,55 +1,44 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import type { Kit, Version } from "@prisma/client";
 import { Link } from "@/i18n/navigation";
-import { type CatalogJersey } from "@/lib/catalog";
+import { type CatalogJersey, KIT_KEY, VERSION_KEY } from "@/lib/catalog";
 import { JerseySvg } from "@/lib/jersey-art";
+import { photoUrl } from "@/lib/photo";
 import { Price } from "./Price";
 
-const KIT_KEY: Record<Kit, string> = { HOME: "home", AWAY: "away", THIRD: "third", OTHER: "oth" };
-const VERSION_KEY: Record<Version, string> = { AUTHENTIC: "au", REPLICA: "re" };
-
-// Ported from the prototype's card(): 4:5 image box, "1/1" one-of-one badge, dimmed +
-// stamped overlay when sold, team/season/kit/version/size line, price.
-export function JerseyCard({ jersey }: { jersey: CatalogJersey }) {
+export function JerseyCard({ jersey, eager }: { jersey: CatalogJersey; eager: boolean }) {
   const t = useTranslations();
+  const { team } = jersey;
   const sold = jersey.status === "SOLD";
+  const zoom = `transition-transform duration-500 group-hover:scale-[1.03] ${sold ? "opacity-40" : ""}`;
 
   return (
-    <article className="relative rounded-xl border border-line bg-card p-3 transition-colors hover:border-ink">
-      <div className="relative aspect-[4/5] overflow-hidden rounded-lg bg-bg">
+    <li className="group relative">
+      <div className="relative grid aspect-4/5 place-items-center overflow-hidden rounded-sm bg-card">
         {jersey.image ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={jersey.image.url}
-            alt={jersey.team.name}
-            className={`h-full w-full object-cover ${sold ? "opacity-40" : ""}`}
-          />
+          <img src={photoUrl(jersey.image.url, 600)} alt={`${team.name} ${jersey.season}`} loading={eager ? "eager" : "lazy"} className={`size-full object-cover ${zoom}`} />
         ) : (
-          <div className={`grid h-full w-full place-items-center ${sold ? "opacity-40" : ""}`}>
-            <JerseySvg colorHex={jersey.team.colorHex} className="w-4/5" />
-          </div>
+          <JerseySvg colorHex={team.colorHex} name={jersey.playerName} number={jersey.playerNumber} className={`w-[88%] ${zoom}`} />
         )}
-        <span className="absolute left-2 top-2 rounded-sm bg-ink px-2 py-0.5 font-sans text-[12px] font-medium tracking-[0.12em] text-bg">
-          1/1
+        {sold && <span className="absolute left-3 top-3 rounded-sm bg-ink px-2.5 py-1 text-sm font-medium text-bg">{t("sold")}</span>}
+        <span className="absolute right-3 top-3 rounded-sm border border-org/50 bg-bg px-2 py-0.5 text-sm font-medium">
+          <span className="sr-only">{t("size")} </span>
+          {jersey.size}
         </span>
-        {sold && (
-          <span className="absolute inset-x-0 top-[42%] -rotate-[8deg] bg-black/60 py-0.5 text-center font-display text-3xl font-extrabold uppercase tracking-[2px] text-white">
-            {t("sold")}
-          </span>
-        )}
       </div>
-      <h3 className="mt-2.5 text-[17px] font-semibold">
-        <Link href={`/jersey/${jersey.slug}`} className="text-ink no-underline">
-          {jersey.team.name}
-          <span className="absolute inset-0" aria-hidden />
-        </Link>
-      </h3>
-      <p className="my-0.5 text-sm text-mut">
-        {jersey.season}, {t(KIT_KEY[jersey.kit])}, {t(VERSION_KEY[jersey.version])}, {jersey.size}
+      <div className="mt-3 flex items-baseline justify-between gap-3">
+        <h2 className="font-sans text-base font-medium leading-snug sm:text-lg">
+          <Link href={`/jersey/${jersey.slug}`} className="after:absolute after:inset-0 group-hover:underline group-hover:underline-offset-4">
+            {team.name}
+          </Link>
+        </h2>
+        <Price cents={jersey.priceCents} className="flex-none font-medium" />
+      </div>
+      <p className="mt-0.5 text-sm text-mut sm:text-base">
+        {jersey.season}, {t(KIT_KEY[jersey.kit])}, {t(VERSION_KEY[jersey.version])}
       </p>
-      <Price cents={jersey.priceCents} className="font-semibold text-ink" />
-    </article>
+    </li>
   );
 }

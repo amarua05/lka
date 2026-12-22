@@ -1,10 +1,12 @@
 import { z } from "zod";
 import { Currency, OrderStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { loadFx, toLocal, formatMoney } from "@/lib/money";
+import { loadFx } from "@/lib/fx";
+import { toLocal, formatMoney } from "@/lib/money";
 import { hashCode, newCode, safeEqual } from "@/lib/verification";
 import { sendMail } from "@/lib/email";
-import { cancelledMail, codeMail, confirmedMail, shippedMail, type Locale } from "@/lib/templates";
+import { getOrderEmail } from "@/lib/settings";
+import { cancelledMail, codeMail, confirmedMail, newOrderMail, shippedMail, type Locale } from "@/lib/templates";
 
 export class HttpError extends Error {
   constructor(public status: number, message: string) {
@@ -86,7 +88,7 @@ export async function createOrder(raw: unknown) {
 export async function verifyOrder(orderId: string, code: string) {
   const order = await prisma.order.findUnique({
     where: { id: orderId },
-    include: { items: true, verifications: { orderBy: { createdAt: "desc" }, take: 1 } },
+    include: { items: true, country: true, verifications: { orderBy: { createdAt: "desc" }, take: 1 } },
   });
   if (!order) throw new HttpError(404, "not_found");
   if (order.status !== "PENDING_VERIFICATION") throw new HttpError(409, "already_processed");
@@ -126,6 +128,12 @@ export async function verifyOrder(orderId: string, code: string) {
     await sendMail(order.email, m.subject, m.html);
   } catch (e) {
     console.error("email failed", e);
+  }
+  try {
+    const m = newOrderMail(order);
+    await sendMail(await getOrderEmail(), m.subject, m.html);
+  } catch (e) {
+    console.error("new-order email failed", e);
   }
 
   return { number: order.number };

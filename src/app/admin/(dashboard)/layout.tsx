@@ -27,16 +27,16 @@ export default async function DashboardLayout({ children }: { children: React.Re
         </div>
       </div>
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-lg border border-line bg-card p-3">
+        <div className="rounded-sm border border-line bg-card p-3">
           <b className="block font-display text-2xl">{toShip}</b>To ship
         </div>
-        <div className="rounded-lg border border-line bg-card p-3">
+        <div className="rounded-sm border border-line bg-card p-3">
           <b className="block font-display text-2xl">{inTransit}</b>In transit
         </div>
-        <div className="rounded-lg border border-line bg-card p-3">
+        <div className="rounded-sm border border-line bg-card p-3">
           <b className="block font-display text-2xl">{available}</b>Jerseys available
         </div>
-        <div className="rounded-lg border border-line bg-card p-3">
+        <div className="rounded-sm border border-line bg-card p-3">
           <b className="block font-display text-2xl">{cashCollected}</b>Cash collected
         </div>
       </div>

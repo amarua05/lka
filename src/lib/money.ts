@@ -1,13 +1,6 @@
 import type { Currency } from "@prisma/client";
-import { prisma } from "./db";
 
 export type Fx = Record<Currency, { perEuro: number; roundTo: number }>;
-
-export async function loadFx(): Promise<Fx> {
-  const fx = { EUR: { perEuro: 1, roundTo: 1 } } as Fx;
-  for (const r of await prisma.fxRate.findMany()) fx[r.currency] = { perEuro: Number(r.perEuro), roundTo: r.roundTo };
-  return fx;
-}
 
 /** Euro cents -> amount in the chosen currency (major units, rounded for MKD and ALL). */
 export function toLocal(cents: number, cur: Currency, fx: Fx): number {
@@ -17,6 +10,13 @@ export function toLocal(cents: number, cur: Currency, fx: Fx): number {
   return Math.round((eur * perEuro) / roundTo) * roundTo;
 }
 
+const UNIT: Record<string, string> = { "MKD mk": "ден.", "ALL sq": "lekë" };
+
+/** Not Intl: Chrome has no Macedonian or Albanian number data, so its output would not match the server's. */
 export function formatMoney(amount: number, cur: Currency, locale: string): string {
-  return new Intl.NumberFormat(locale, { style: "currency", currency: cur, maximumFractionDigits: cur === "EUR" ? 2 : 0 }).format(amount);
+  const en = locale === "en";
+  const [whole, cents] = (Number.isInteger(amount) ? String(amount) : amount.toFixed(2)).split(".");
+  const number = whole.replace(/\B(?=(\d{3})+$)/g, en ? "," : ".") + (cents ? (en ? "." : ",") + cents : "");
+  if (cur === "EUR") return en ? `€${number}` : `${number}\u00a0€`;
+  return `${number}\u00a0${UNIT[`${cur} ${locale}`] ?? cur}`;
 }

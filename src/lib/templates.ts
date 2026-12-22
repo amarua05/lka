@@ -1,5 +1,24 @@
+import type { Country, Order, OrderItem } from "@prisma/client";
+import { formatMoney } from "./money";
+
 export type Locale = "en" | "mk" | "sq";
 type Mail = { subject: string; html: string };
+
+/** To the owner, so in English like the admin. The customer typed most of it, so every line is escaped. */
+export const newOrderMail = (o: Order & { items: OrderItem[]; country: Country }): Mail => {
+  const euros = (cents: number) => formatMoney(cents / 100, "EUR", "en");
+  const cash = o.currency === "EUR" ? "in cash" : `in cash as ${formatMoney(Number(o.displayTotal), o.currency, "en")}`;
+  const block = (...lines: (string | null)[]) =>
+    `<p>${lines.flatMap((line) => (line ? line.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`) : [])).join("<br>")}</p>`;
+  return {
+    subject: `New order #${o.number}: ${euros(o.totalCents)}`,
+    html:
+      block(...o.items.map((i) => `${i.title}: ${euros(i.priceCents)}`), `Shipping: ${euros(o.shippingCents)}`, `Total: ${euros(o.totalCents)}, paid ${cash} at the post office`) +
+      block("Send to:", o.name, o.address1, o.address2, `${o.postalCode} ${o.city}`, o.region, o.country.name) +
+      block(`Phone: ${o.phone}`, `Email: ${o.email}`) +
+      block("Once it's posted, mark it as shipped in the admin. The customer then gets the tracking number by email."),
+  };
+};
 
 export const codeMail = (l: Locale, code: string): Mail =>
   ({

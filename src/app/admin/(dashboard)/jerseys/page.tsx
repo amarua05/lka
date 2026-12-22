@@ -1,9 +1,12 @@
+import { requireAdminPage } from "@/lib/admin-guard";
 import { prisma } from "@/lib/db";
+import { inRealOrder } from "@/server/jerseys";
 import { JerseyRow, type AdminJersey } from "@/components/admin/JerseyRow";
 
 export default async function AdminJerseysPage() {
+  await requireAdminPage();
   const rows = await prisma.jersey.findMany({
-    include: { team: true, images: true, _count: { select: { orderItems: true } } },
+    include: { team: true, images: true, _count: { select: { orderItems: { where: inRealOrder } } } },
     orderBy: { createdAt: "desc" },
   });
 

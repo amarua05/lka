@@ -16,9 +16,9 @@ export function AdminTabs() {
   return (
     <div role="group" className="flex flex-wrap gap-1.5">
       {TABS.map((tab) => {
-        const active = pathname === tab.href;
+        const active = tab.href === "/admin" ? pathname === tab.href : pathname.startsWith(tab.href);
         return (
-          <Link key={tab.href} href={tab.href} aria-pressed={active} className={buttonClasses("pill", { active })}>
+          <Link key={tab.href} href={tab.href} aria-current={active ? "page" : undefined} className={buttonClasses("secondary", { active })}>
             {tab.label}
           </Link>
         );

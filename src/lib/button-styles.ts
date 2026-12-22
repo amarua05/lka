@@ -1,23 +1,15 @@
-export type ButtonVariant = "primary" | "secondary" | "pill" | "ghost";
+export type ButtonVariant = "primary" | "secondary" | "ghost";
 
-/**
- * One source of truth for every clickable control's sizing/centering/states, so
- * buttons and button-like links (next-intl's Link isn't a <button>) stay visually
- * consistent across the whole site instead of drifting file by file.
- */
-export function buttonClasses(variant: ButtonVariant, opts: { active?: boolean; className?: string } = {}): string {
-  const base = "inline-flex items-center justify-center gap-1.5 whitespace-nowrap text-center no-underline transition-colors disabled:cursor-not-allowed disabled:opacity-50";
+const BASE = "inline-flex min-h-11 items-center justify-center gap-2 text-center font-medium transition active:translate-y-px disabled:pointer-events-none disabled:opacity-50";
 
-  const variants: Record<ButtonVariant, string> = {
-    primary: "min-h-11 rounded-md bg-acc px-5 text-sm font-medium uppercase tracking-[0.1em] text-on hover:opacity-90",
-    secondary: `min-h-11 rounded-md border px-4 text-sm font-medium ${
-      opts.active ? "border-ink bg-ink text-bg" : "border-line bg-card text-ink hover:border-ink"
-    }`,
-    pill: `min-h-10 rounded-full border px-3.5 text-sm ${
-      opts.active ? "border-ink bg-ink text-bg" : "border-line bg-card text-ink hover:border-ink"
-    }`,
-    ghost: "min-h-11 px-0 text-sm text-mut underline underline-offset-2 hover:text-ink",
-  };
+const LOOK = {
+  primary: "rounded-sm border border-acc bg-acc px-6 text-on hover:opacity-85",
+  secondary: "rounded-sm border border-org/50 bg-card px-4 text-ink hover:border-ink",
+  active: "rounded-sm border border-ink bg-ink px-4 text-bg",
+  ghost: "text-mut underline decoration-org/50 underline-offset-4 hover:text-ink hover:decoration-ink",
+};
 
-  return [base, variants[variant], opts.className].filter(Boolean).join(" ");
+/** One source for every button and button-like link, so size, centring and states can't drift apart. */
+export function buttonClasses(variant: ButtonVariant, { active, className = "" }: { active?: boolean; className?: string } = {}): string {
+  return `${BASE} ${LOOK[active ? "active" : variant]} ${className}`;
 }

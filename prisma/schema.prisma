@@ -252,7 +252,7 @@ model FxRate {
 }
 
 model Setting {
-  key   String @id // "instagram", "facebook", ...
+  key   String @id // "instagram", "orderEmail"
   value Json
 }
 

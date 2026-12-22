@@ -43,7 +43,7 @@ export function LoginForm() {
           autoComplete="username"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className="mt-1 w-full rounded-md border border-line bg-card px-3 py-2"
+          className="mt-1 w-full rounded-sm border border-line bg-card px-3 py-2"
         />
       </label>
       <label className="block text-sm text-ink">
@@ -54,7 +54,7 @@ export function LoginForm() {
           autoComplete="current-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          className="mt-1 w-full rounded-md border border-line bg-card px-3 py-2"
+          className="mt-1 w-full rounded-sm border border-line bg-card px-3 py-2"
         />
       </label>
       {error && <p className="text-sm text-bad">{error}</p>}

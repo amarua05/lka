@@ -15,7 +15,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
+  :root {
     --bg: #141413;
     --ink: #ecebe6;
     --mut: #a3a099;
@@ -28,26 +28,6 @@
     --bad: #ff7b7b;
     color-scheme: dark;
   }
-  :root:not([data-theme="light"]) .lgi {
-    filter: invert(1);
-  }
-}
-
-:root[data-theme="dark"] {
-  --bg: #141413;
-  --ink: #ecebe6;
-  --mut: #a3a099;
-  --line: #2e2d2b;
-  --card: #1c1c1b;
-  --acc: #ecebe6;
-  --on: #141413;
-  --org: #9c9a93;
-  --ok: #4cc38a;
-  --bad: #ff7b7b;
-  color-scheme: dark;
-}
-:root[data-theme="dark"] .lgi {
-  filter: invert(1);
 }
 
 @theme {
@@ -62,125 +42,113 @@
   --color-ok: var(--ok);
   --color-bad: var(--bad);
   --font-sans: var(--font-jost), system-ui, sans-serif;
-  --font-display: var(--font-cormorant), Georgia, serif;
+  --font-display: var(--font-playfair), Georgia, serif;
 }
 
-html,
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--ink);
+@layer base {
+  html {
+    scroll-padding-top: 5rem;
+  }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    /* The display font's own digits are old-style and look shrunken in prices and order numbers. */
+    font-variant-numeric: lining-nums;
+  }
+  h1,
+  h2 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  button:not(:disabled),
+  select {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
 }
 
-body {
-  font-family: var(--font-sans);
-}
+@layer components {
+  /* The one page width: header, content and footer all share its edges. */
+  .wrap {
+    margin-inline: auto;
+    width: 100%;
+    max-width: 77rem;
+    padding-inline: 1rem;
+    @media (width >= 40rem) {
+      padding-inline: 1.5rem;
+    }
+  }
 
-h1,
-h2,
-.stamp {
-  font-family: var(--font-display);
-  font-weight: 600;
-}
+  /* 1rem text: anything smaller makes iPhones zoom in when the field is tapped. */
+  .field {
+    width: 100%;
+    min-height: 2.75rem;
+    border: 1px solid color-mix(in srgb, var(--org) 50%, transparent);
+    border-radius: 0.25rem;
+    background: var(--card);
+    padding-inline: 0.875rem;
+    font-size: 1rem;
+    color: var(--ink);
+    transition: border-color 0.15s;
+  }
+  .field::placeholder {
+    color: var(--mut);
+  }
+  .field:hover {
+    border-color: var(--org);
+  }
 
-:focus-visible {
-  outline: 3px solid var(--org);
-  outline-offset: 2px;
+  /* Header logo: see Logo.tsx. It only opens with a mouse or keyboard and with room for the name, so phones keep the mark. */
+  .logo {
+    display: flex;
+    align-items: baseline;
+    height: 2.75rem;
+    font: 700 1.75rem/2.75rem var(--font-display);
+  }
+  .logo svg {
+    flex: none;
+    overflow: visible;
+    transform: translate(var(--x), var(--y)) scale(var(--s));
+    transform-origin: 0 100%;
+  }
+  .logo span {
+    max-width: 0;
+    overflow: hidden;
+    white-space: pre;
+    opacity: 0;
+  }
+  .logo :is(svg, span) {
+    transition: 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
+    transition-property: transform, max-width, opacity;
+  }
+  @media (hover: hover) and (width >= 40rem) {
+    .logo:is(:hover, :focus-visible) {
+      svg {
+        transform: none;
+      }
+      span {
+        max-width: var(--w);
+        opacity: 1;
+      }
+    }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  *::before,
+  *::after {
     animation: none !important;
     transition: none !important;
-  }
-}
-
-/* vector-effect keeps strokes a constant screen-pixel width regardless of each
-   continent's very different viewBox scale — without it a stroke-width tuned for
-   one viewBox is either invisible or way too thick on another. */
-.rg polygon {
-  fill: var(--line);
-  stroke: var(--bg);
-  stroke-width: 1.25;
-  vector-effect: non-scaling-stroke;
-}
-.rg.on polygon {
-  fill: var(--ok);
-  cursor: pointer;
-}
-.rg.on:hover polygon,
-.rg.on:focus polygon {
-  fill: var(--org);
-}
-.rg:focus {
-  outline: none;
-}
-.rg.on:focus-visible polygon {
-  stroke: var(--ink);
-  stroke-width: 2;
-}
-.bk polygon {
-  fill: var(--line);
-  opacity: 0.55;
-  stroke: var(--bg);
-  stroke-width: 1.25;
-  vector-effect: non-scaling-stroke;
-}
-
-.ft {
-  font: 600 18px var(--font-display), Georgia, serif;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--ink);
-}
-
-/* Logo: three overlapping letter-blocks that expand to the full wordmark on hover.
-   Collapsed by default; @media(hover:hover) keeps touch devices from ever triggering it. */
-.logo-mk {
-  display: inline-flex;
-  align-items: baseline;
-  font: 700 26px/1 var(--font-display), Georgia, serif;
-  color: var(--ink);
-}
-.logo-w {
-  display: inline-flex;
-  align-items: baseline;
-  margin-right: -0.3em;
-  transition: margin 0.35s ease;
-}
-.logo-w:last-child {
-  margin-right: 0;
-}
-.logo-w i {
-  font: 500 14px/1 var(--font-sans);
-  font-style: normal;
-  max-width: 0;
-  overflow: hidden;
-  opacity: 0;
-  white-space: nowrap;
-  letter-spacing: 0.01em;
-  transition:
-    max-width 0.35s ease,
-    opacity 0.25s ease;
-}
-@media (hover: hover) {
-  .logo-link:hover .logo-w,
-  .logo-link:focus-visible .logo-w {
-    margin-right: 0.18em;
-  }
-  .logo-link:hover .logo-w:last-child,
-  .logo-link:focus-visible .logo-w:last-child {
-    margin-right: 0;
-  }
-  .logo-link:hover .logo-w i,
-  .logo-link:focus-visible .logo-w i {
-    max-width: 6em;
-    opacity: 1;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .logo-w,
-  .logo-w i {
-    transition: none;
+    scroll-behavior: auto !important;
   }
 }

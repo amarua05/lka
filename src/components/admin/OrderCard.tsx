@@ -62,10 +62,10 @@ export function OrderCard({ order }: { order: AdminOrder }) {
   }
 
   return (
-    <article className="mb-3 rounded-xl border border-line bg-card p-4">
+    <article className="mb-3 rounded-sm border border-line bg-card p-4">
       <div className="flex items-center justify-between gap-3">
         <b>#{order.number}</b>
-        <span className={`rounded-full border border-current px-2.5 py-0.5 text-xs ${STATUS_COLOR[order.status]}`}>
+        <span className={`mr-auto rounded-full border border-current px-2.5 py-0.5 text-xs ${STATUS_COLOR[order.status]}`}>
           {order.status.replace(/_/g, " ").toLowerCase()}
         </span>
         <span className="text-ink">
@@ -101,7 +101,7 @@ export function OrderCard({ order }: { order: AdminOrder }) {
             onChange={(e) => setTracking(e.target.value)}
             placeholder="Tracking number"
             aria-label="Tracking number"
-            className="min-h-11 flex-1 rounded-md border border-line bg-bg px-3.5 text-sm text-ink"
+            className="min-h-11 flex-1 rounded-sm border border-line bg-bg px-3.5 text-sm text-ink"
           />
           <button
             disabled={busy}
@@ -119,7 +119,7 @@ export function OrderCard({ order }: { order: AdminOrder }) {
         </div>
       )}
       {order.status === "SHIPPED" && (
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           <button disabled={busy} onClick={() => setStatus("DELIVERED")} className={buttonClasses("primary")}>
             Delivered and paid
           </button>

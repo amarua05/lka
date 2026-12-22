@@ -24,6 +24,15 @@ export const createTeamSchema = z.object({
     .transform((s) => s.replace("#", "")),
 });
 
+/** Every team, for the search in the jersey form. */
+export async function listTeams() {
+  const rows = await prisma.team.findMany({
+    select: { id: true, name: true, popular: true, country: { select: { name: true } }, league: { select: { name: true } } },
+    orderBy: [{ popular: "desc" }, { name: "asc" }],
+  });
+  return rows.map(({ country, league, ...team }) => ({ ...team, countryName: country.name, leagueName: league.name }));
+}
+
 /** Creates a brand-new Team, upserting its Country/League by name (mirrors prisma/seed.ts's own pattern). */
 export async function createTeam(raw: unknown) {
   const input = createTeamSchema.parse(raw);
@@ -38,6 +47,8 @@ export async function createTeam(raw: unknown) {
     update: {},
     create: { name: countryName, continent: input.continent, shippable: false, zoneCode },
   });
+  // Countries we only ship to have no continent yet; their first team supplies it.
+  if (!country.continent) await prisma.country.update({ where: { id: country.id }, data: { continent: input.continent } });
 
   const leagueName = input.league || "Various";
   const league = await prisma.league.upsert({

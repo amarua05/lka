@@ -2,18 +2,18 @@
 
 Next.js 15 (App Router) + TypeScript + Prisma + PostgreSQL. One-of-one football shirts, pay on delivery at the post office, email-verified orders, English / Macedonian / Albanian, prices in EUR with MKD and ALL display.
 
-**Status: built and running.** Storefront, checkout, and admin (login, orders, jersey upload with Cloudinary photos, settings) are all in place and have been exercised end to end against a live database, Resend, and Cloudinary. Rate limiting, the order-confirmation email, and the unverified-order expiry job are wired up too.
+**Status: built and running.** Storefront, checkout, and admin (orders, adding and editing jerseys with Cloudinary photos, settings, password) are all in place and have been exercised end to end against a live database, Resend, and Cloudinary. Rate limiting, the order emails to the customer and the owner, and the unverified-order expiry job are wired up too.
 
 ## Run it locally
 
 1. Node 20+. `npm install`
-2. Create a free Postgres database (Neon works well). Copy `.env.example` to `.env` and fill it in.
-3. `npx prisma migrate dev --name init`
-4. `npm run db:seed` (shipping zones, exchange rates, ~600 teams and national teams, first admin)
+2. Create a free Postgres database (Neon works well). Copy `.env.example` to `.env` and fill it in. Uploading photos needs the Cloudinary keys.
+3. `npm run db:deploy` (creates the tables from `prisma/migrations`)
+4. `npm run db:seed` (shipping zones, exchange rates, ~600 teams and national teams, first admin). `ADMIN_PASSWORD` is only read when that admin is first created; after that, change it in `/admin/settings`.
 5. `npm run db:seed:dev-jerseys` (optional — a few sample jerseys so the storefront has something to show without going through Upload first)
 6. `npm run dev` then open http://localhost:3000, or `/admin` to sign in with `ADMIN_EMAIL`/`ADMIN_PASSWORD`
 
-Without `RESEND_API_KEY` the emailed codes are printed in the terminal, so you can test checkout without sending mail.
+Without `RESEND_API_KEY` the emailed codes are printed in the terminal, so you can test checkout without sending mail. `npm test` checks how prices are written in each language, the owner's new-order email, and that every admin page and route requires a sign-in.
 
 ## Structure
 
@@ -26,10 +26,12 @@ messages/{en,mk,sq}.json      storefront translations (keys are the prototype's 
 src/server/orders.ts          createOrder, verifyOrder, changeStatus, expireStalePendingOrders
 src/server/{auth,jerseys,teams,settings}.ts   admin business logic
 src/app/api/orders/...        POST /api/orders, POST /api/orders/:id/verify
-src/app/api/admin/...         login/logout, jerseys, teams, settings, order status
+src/app/api/admin/...         login/logout, password, jerseys, teams, settings, order status
 src/app/api/cron/expire-orders  scheduled sweep for abandoned PENDING_VERIFICATION orders
-src/lib/                      db, money (FX), email, templates, verification, session,
-                               cloudinary, rate-limit, admin-guard, geo-map, catalog
+src/lib/                      db, money + fx (prices), email, templates, verification, session,
+                               cloudinary + photo, settings, rate-limit, admin-guard, catalog,
+                               button-styles, jersey-art (shirts without photos), world-map.json
+src/components/               storefront UI, with the admin's in admin/
 src/app/[locale]/             storefront (en, mk, sq)
 src/app/admin/                admin panel (plain English, no locale prefix)
 ```
@@ -37,21 +39,42 @@ src/app/admin/                admin panel (plain English, no locale prefix)
 ## Business rules already implemented
 
 - Every jersey is unique: it is AVAILABLE or SOLD. It becomes SOLD when the customer's email code is verified, using one atomic update so two buyers cannot get the same shirt.
-- Cancelling or refusing a confirmed or shipped order puts the shirts back on sale and emails the customer (cancel and shipped emails, in the customer's language). A confirmed order also gets its own confirmation email.
+- Cancelling or refusing a confirmed or shipped order puts the shirts back on sale. The customer is emailed, in their language, when an order is confirmed, shipped or cancelled. A refused parcel sends no email.
+- The owner is emailed, in English, about every confirmed order. It goes to the address in `/admin/settings`, or to the first admin's until one is saved there.
 - Shipping is flat per order by zone: Europe 5 EUR, rest of the world 15 EUR (rows in `ShippingZone`, editable from `/admin/settings`).
 - Prices are stored in euro cents. The order saves the exchange rate and the amount the customer pays in MKD or ALL. Both FX rates are editable from `/admin/settings`.
 - Codes are 6 digits, hashed, expire in 10 minutes, 5 attempts. `POST /api/cron/expire-orders` (bearer-token protected, Vercel Cron-compatible) sweeps orders whose code expired without ever being verified.
 - `POST /api/orders`, the verify route, and admin login are all rate-limited per IP (and per email for order creation), backed by a DB table so limits hold across serverless instances.
-- Deleting a jersey that was ever part of a real order is blocked (`409`) — only unordered jerseys can be deleted, which also removes their Cloudinary photos.
-- Instagram/Facebook handles set in `/admin/settings` are what the storefront's footer and "ask about this jersey" button actually show (env vars are just the fallback before Settings has been saved once).
+- Editing a jersey keeps its web address, so shared links still work, and existing orders keep the title and price they were placed with.
+- A jersey can't be deleted (`409`) while it's in any order that hasn't expired. Deleting one also removes its Cloudinary photos and any expired orders for it, which were never confirmed.
+- Changing the admin password in `/admin/settings` signs out every other browser. If it's forgotten, run `node -p "require('bcryptjs').hashSync('the new password', 12)"` and paste the result into that admin's `passwordHash` in `npm run db:studio`.
+- Every admin page except the login must call `requireAdminPage()` itself. The check in the layout isn't enough: Next.js can send a page's data without running the layout.
+- The Instagram handle set in `/admin/settings` is what the storefront's footer and "ask about this jersey" button actually show (env vars are just the fallback before Settings has been saved once).
 
-## Known gaps (small, intentionally deferred)
+## Known gaps
+
+- There is no privacy, returns or terms page, although checkout collects names, addresses, phone numbers and emails.
+
+Small, intentionally deferred:
 
 - No "resend code" endpoint — the checkout UI's recovery path is to resubmit the shipping form, which always issues a fresh code.
 - `AdminRole` (`OWNER`/`STAFF`) exists in the schema but every signed-in admin currently has identical permissions.
 - `BlockedContact` has no admin UI yet.
 - New countries created via the admin "add new team" flow default to not-shippable — there's no UI yet for editing which countries are shippable or which shipping zone they belong to.
+- Country names are in English in all three languages.
+
+## Before launch
+
+- [ ] Verify a domain in Resend and set `EMAIL_FROM` to an address on it. The sandbox sender only delivers to the Resend account's own address, so customers would never get their code.
+- [ ] Change the example admin password in `/admin/settings`.
+- [ ] Delete the sample shirts in `/admin/jerseys` (expired test orders go with them), then upload real ones with photos. Test orders in any other state need `npm run db:studio`.
+- [ ] In `/admin/settings`, set the owner's address for new-order emails and confirm the Instagram handle, the shipping prices and the exchange rates.
+- [ ] Confirm that cash on delivery works in every country marked shippable (198 after seeding).
+- [ ] Have a native speaker read `messages/mk.json`, `messages/sq.json` and the emails in `src/lib/templates.ts`.
+- [ ] Set every variable from `.env.example` on the host, with new secrets. A new production database also needs `npm run db:seed` run against it once.
 
 ## Hosting notes (check each provider's current terms)
 
-Database: Neon or Supabase free tier. Email: Resend free tier. Vercel's free Hobby plan is for non-commercial use, so for a business site compare Netlify, Cloudflare, or a paid Vercel plan. `vercel.json` wires up the expire-orders cron for Vercel; other hosts need their own scheduler pointed at the same URL with the `CRON_SECRET` bearer token.
+`npm run build` also runs `prisma db push`, which creates or updates the tables in whatever database `DATABASE_URL` points at.
+
+Database: Neon or Supabase free tier. Email: Resend free tier. Vercel's free Hobby plan is for non-commercial use, so for a business site compare Netlify, Cloudflare, or a paid Vercel plan. `vercel.json` runs the expire-orders cron every 15 minutes, which needs a paid Vercel plan: Hobby only allows one run a day and refuses to deploy a more frequent schedule. Once a day is enough if needed, because expired codes are rejected either way; other hosts need their own scheduler pointed at the same URL with the `CRON_SECRET` bearer token.

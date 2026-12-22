@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { getSession } from "./session";
 import { HttpError } from "@/server/orders";
 
-/** For Server Component pages/layouts: redirects to login when signed out. */
+/** Redirects to login when signed out. Every admin page calls this itself: Next.js can serve a page without running its layout. */
 export async function requireAdminPage(): Promise<string> {
   const adminId = await getSession();
   if (!adminId) redirect("/admin/login");

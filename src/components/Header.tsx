@@ -2,62 +2,53 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import type { Currency } from "@prisma/client";
-import { Link, usePathname } from "@/i18n/navigation";
-import { routing } from "@/i18n/routing";
-import { buttonClasses } from "@/lib/button-styles";
-import { Logo } from "./Logo";
+import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { useApp } from "./AppProvider";
-
-const LANG_LABEL: Record<string, string> = { en: "EN", mk: "МК", sq: "SQ" };
-const CURRENCIES: { value: Currency; label: string }[] = [
-  { value: "EUR", label: "€ EUR" },
-  { value: "MKD", label: "MKD ден." },
-  { value: "ALL", label: "L ALL" },
-];
+import { Bag } from "./icons";
+import { Logo } from "./Logo";
+import { Select } from "./Select";
 
 export function Header() {
+  const t = useTranslations();
   const locale = useLocale();
   const pathname = usePathname();
-  const t = useTranslations();
+  const router = useRouter();
   const { cart, currency, setCurrency } = useApp();
 
   return (
-    <div className="sticky top-0 z-10 border-b border-line bg-bg/95 backdrop-blur">
-      <header className="mx-auto flex max-w-[1100px] items-center justify-between gap-3 px-5 py-3">
-        <Link href="/" aria-label="Lost Kits Archive" className="logo-link shrink-0 no-underline">
+    <header className="sticky top-0 z-30 border-b border-line bg-bg">
+      <div className="wrap flex h-16 items-center justify-between gap-4">
+        <Link href="/" aria-label="Lost Kits Archive" className="logo">
           <Logo />
         </Link>
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <div role="group" aria-label="Language" className="flex gap-1">
-            {routing.locales.map((l) => (
-              <Link
-                key={l}
-                href={pathname}
-                locale={l}
-                aria-pressed={locale === l}
-                className={buttonClasses("pill", { active: locale === l, className: "min-w-10 px-2.5" })}
-              >
-                {LANG_LABEL[l] ?? l.toUpperCase()}
-              </Link>
-            ))}
-          </div>
-          <select
-            aria-label="Currency"
-            value={currency}
-            onChange={(e) => setCurrency(e.target.value as Currency)}
-            className={buttonClasses("secondary", { className: "cursor-pointer" })}
+        <div className="flex items-center gap-1">
+          <Select
+            look="quiet"
+            aria-label={t("lang")}
+            value={locale}
+            onChange={(e) => router.replace(pathname + window.location.search, { locale: e.target.value })}
           >
-            {CURRENCIES.map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.label}
-              </option>
-            ))}
-          </select>
-          <Link href="/cart" className={buttonClasses("secondary")}>
-            {t("cart")} ({cart.length})
+            <option value="en">EN</option>
+            <option value="mk">МК</option>
+            <option value="sq">SQ</option>
+          </Select>
+          <Select look="quiet" aria-label={t("curr")} value={currency} onChange={(e) => setCurrency(e.target.value as Currency)}>
+            <option value="EUR">€ EUR</option>
+            <option value="MKD">ден. MKD</option>
+            <option value="ALL">L ALL</option>
+          </Select>
+          <Link
+            href="/cart"
+            aria-label={`${t("cart")} (${cart.length})`}
+            className="relative grid size-11 place-items-center rounded-sm border border-transparent transition-colors hover:border-line"
+          >
+            <Bag className="size-6" />
+            {cart.length > 0 && (
+              <span className="absolute right-0 top-0 grid h-5 min-w-5 place-items-center rounded-full bg-ink px-1 text-xs font-medium text-bg ring-2 ring-bg">{cart.length}</span>
+            )}
           </Link>
         </div>
-      </header>
-    </div>
+      </div>
+    </header>
   );
 }

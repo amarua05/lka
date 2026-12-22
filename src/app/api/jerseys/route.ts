@@ -13,7 +13,7 @@ export async function GET(req: Request) {
   if (ids.length === 0) return NextResponse.json([]);
 
   const jerseys = await prisma.jersey.findMany({
-    where: { id: { in: ids } },
+    where: { id: { in: ids }, hidden: false },
     select: {
       id: true,
       slug: true,
