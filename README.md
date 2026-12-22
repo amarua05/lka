@@ -73,8 +73,17 @@ Small, intentionally deferred:
 - [ ] Have a native speaker read `messages/mk.json`, `messages/sq.json` and the emails in `src/lib/templates.ts`.
 - [ ] Set every variable from `.env.example` on the host, with new secrets. A new production database also needs `npm run db:seed` run against it once.
 
-## Hosting notes (check each provider's current terms)
+## Database changes
 
-`npm run build` also runs `prisma db push`, which creates or updates the tables in whatever database `DATABASE_URL` points at.
+`npm run build` runs `prisma migrate deploy`, which applies any migrations in `prisma/migrations/` that the database hasn't had yet. To change the schema: edit `prisma/schema.prisma`, run `npm run db:migrate -- --name <what-changed>` locally, and commit the new migration folder. Never use `prisma db push` against the live database; it skips the migration history.
+
+**One-time step for a database created before this (with `db push`):** the first deploy fails with `P3005` (database not empty). Tell Prisma the existing tables already match the migrations, once, using that database's `DIRECT_URL`:
+
+```
+npx prisma migrate resolve --applied 20261215013935_init
+npx prisma migrate resolve --applied 20261215025836_rate_limit_hit
+```
+
+## Hosting notes (check each provider's current terms)
 
 Database: Neon or Supabase free tier. Email: Resend free tier. Vercel's free Hobby plan is for non-commercial use, so for a business site compare Netlify, Cloudflare, or a paid Vercel plan. `vercel.json` runs the expire-orders cron every 15 minutes, which needs a paid Vercel plan: Hobby only allows one run a day and refuses to deploy a more frequent schedule. Once a day is enough if needed, because expired codes are rejected either way; other hosts need their own scheduler pointed at the same URL with the `CRON_SECRET` bearer token.
