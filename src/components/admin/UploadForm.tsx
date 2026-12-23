@@ -26,7 +26,12 @@ const MAX_PHOTOS = 6;
 /** `value` is what gets sent: the file itself when it's new, or its id when the shirt already has it. */
 type Photo = { url: string; value: Blob | string };
 
-/** Resizes an image to ~1600px longest edge, JPEG ~0.82 — a transport-size mitigation for serverless request-body limits; Cloudinary's own upload-time transform is the real quality/format control. */
+const MAX_PHOTO_BYTES = 700_000;
+
+/**
+ * Resizes an image to ~1600px longest edge, JPEG ~0.82; Cloudinary's own upload-time transform is the real quality/format control.
+ * All photos travel in one request and Netlify refuses more than 4.5 MB, so the quality drops until each one fits its share.
+ */
 function resizeImage(file: File): Promise<Blob> {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -38,7 +43,17 @@ function resizeImage(file: File): Promise<Blob> {
       const ctx = canvas.getContext("2d");
       if (!ctx) return reject(new Error("canvas unavailable"));
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("toBlob failed"))), "image/jpeg", 0.82);
+      const encode = (quality: number) =>
+        canvas.toBlob(
+          (blob) => {
+            if (!blob) reject(new Error("toBlob failed"));
+            else if (blob.size > MAX_PHOTO_BYTES && quality > 0.4) encode(quality - 0.1);
+            else resolve(blob);
+          },
+          "image/jpeg",
+          quality,
+        );
+      encode(0.82);
     };
     img.onerror = reject;
     img.src = URL.createObjectURL(file);

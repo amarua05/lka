@@ -9,8 +9,8 @@ export async function checkRateLimit(key: string, limit: number, windowMs: numbe
   return true;
 }
 
-/** Vercel/Netlify/Cloudflare all set x-forwarded-for; falls back to a constant for local dev. */
+/** Netlify sets the first header itself; a visitor could make up x-forwarded-for to get around the limits. Falls back to a constant for local dev. */
 export function getClientIp(req: Request): string {
   const forwarded = req.headers.get("x-forwarded-for");
-  return forwarded?.split(",")[0]?.trim() || "unknown";
+  return req.headers.get("x-nf-client-connection-ip") || forwarded?.split(",")[0]?.trim() || "unknown";
 }

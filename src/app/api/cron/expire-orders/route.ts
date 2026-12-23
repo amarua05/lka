@@ -2,8 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { expireStalePendingOrders } from "@/server/orders";
 
-// Host-agnostic: Vercel Cron sends GET with this exact header when CRON_SECRET is set;
-// any other scheduler (Netlify, GitHub Actions, an uptime pinger) can POST the same way.
+// Called every hour by netlify/functions/expire-orders.mts; any other scheduler can call it the same way.
 async function run(req: Request) {
   const auth = req.headers.get("authorization");
   if (!process.env.CRON_SECRET || auth !== `Bearer ${process.env.CRON_SECRET}`) {

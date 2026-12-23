@@ -3,7 +3,10 @@ import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { prisma } from "./db";
 
-const key = () => new TextEncoder().encode(process.env.SESSION_SECRET);
+const key = () => {
+  if (!process.env.SESSION_SECRET) throw new Error("SESSION_SECRET is not set"); // an empty key would sign and verify without complaint
+  return new TextEncoder().encode(process.env.SESSION_SECRET);
+};
 const NAME = "lka_admin";
 
 /** Kept in the session and compared on every request, so changing the password signs out every other browser. */

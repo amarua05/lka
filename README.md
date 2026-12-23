@@ -13,7 +13,7 @@ Next.js 15 (App Router) + TypeScript + Prisma + PostgreSQL. One-of-one football 
 5. `npm run db:seed:dev-jerseys` (optional — a few sample jerseys so the storefront has something to show without going through Upload first)
 6. `npm run dev` then open http://localhost:3000, or `/admin` to sign in with `ADMIN_EMAIL`/`ADMIN_PASSWORD`
 
-Without `RESEND_API_KEY` the emailed codes are printed in the terminal, so you can test checkout without sending mail. `npm test` checks how prices are written in each language, the owner's new-order email, and that every admin page and route requires a sign-in.
+Without `RESEND_API_KEY` the emailed codes are printed in the terminal, so you can test checkout without sending mail. `npm test` checks how prices are written in each language, the owner's new-order email, how a visitor's address is read for the rate limits, and that every admin page and route requires a sign-in.
 
 ## Structure
 
@@ -27,7 +27,8 @@ src/server/orders.ts          createOrder, verifyOrder, changeStatus, expireStal
 src/server/{auth,jerseys,teams,settings}.ts   admin business logic
 src/app/api/orders/...        POST /api/orders, POST /api/orders/:id/verify
 src/app/api/admin/...         login/logout, password, jerseys, teams, settings, order status
-src/app/api/cron/expire-orders  scheduled sweep for abandoned PENDING_VERIFICATION orders
+src/app/api/cron/expire-orders  sweep for abandoned PENDING_VERIFICATION orders
+netlify/functions/            calls that sweep every hour
 src/lib/                      db, money + fx (prices), email, templates, verification, session,
                                cloudinary + photo, settings, rate-limit, admin-guard, catalog,
                                button-styles, jersey-art (shirts without photos), world-map.json
@@ -43,7 +44,7 @@ src/app/admin/                admin panel (plain English, no locale prefix)
 - The owner is emailed, in English, about every confirmed order. It goes to the address in `/admin/settings`, or to the first admin's until one is saved there.
 - Shipping is flat per order by zone: Europe 5 EUR, rest of the world 15 EUR (rows in `ShippingZone`, editable from `/admin/settings`).
 - Prices are stored in euro cents. The order saves the exchange rate and the amount the customer pays in MKD or ALL. Both FX rates are editable from `/admin/settings`.
-- Codes are 6 digits, hashed, expire in 10 minutes, 5 attempts. `POST /api/cron/expire-orders` (bearer-token protected, Vercel Cron-compatible) sweeps orders whose code expired without ever being verified.
+- Codes are 6 digits, hashed, expire in 10 minutes, 5 attempts. `POST /api/cron/expire-orders` (bearer-token protected) sweeps orders whose code expired without ever being verified. Netlify calls it every hour.
 - `POST /api/orders`, the verify route, and admin login are all rate-limited per IP (and per email for order creation), backed by a DB table so limits hold across serverless instances.
 - Editing a jersey keeps its web address, so shared links still work, and existing orders keep the title and price they were placed with.
 - A jersey can't be deleted (`409`) while it's in any order that hasn't expired. Deleting one also removes its Cloudinary photos and any expired orders for it, which were never confirmed.
@@ -71,7 +72,8 @@ Small, intentionally deferred:
 - [ ] In `/admin/settings`, set the owner's address for new-order emails and confirm the Instagram handle, the shipping prices and the exchange rates.
 - [ ] Confirm that cash on delivery works in every country marked shippable (198 after seeding).
 - [ ] Have a native speaker read `messages/mk.json`, `messages/sq.json` and the emails in `src/lib/templates.ts`.
-- [ ] Set every variable from `.env.example` on the host, with new secrets. A new production database also needs `npm run db:seed` run against it once.
+- [ ] Set the variables in Netlify (see Hosting), with new secrets. A new production database also needs `npm run db:seed` run against it once.
+- [ ] Give local development its own database (a Neon branch) once real orders come in. Until then `npm run dev` changes the live shop.
 
 ## Database changes
 
@@ -84,6 +86,13 @@ npx prisma migrate resolve --applied 20261215013935_init
 npx prisma migrate resolve --applied 20261215025836_rate_limit_hit
 ```
 
-## Hosting notes (check each provider's current terms)
+## Hosting (Netlify)
 
-Database: Neon or Supabase free tier. Email: Resend free tier. Vercel's free Hobby plan is for non-commercial use, so for a business site compare Netlify, Cloudflare, or a paid Vercel plan. `vercel.json` runs the expire-orders cron every 15 minutes, which needs a paid Vercel plan: Hobby only allows one run a day and refuses to deploy a more frequent schedule. Once a day is enough if needed, because expired codes are rejected either way; other hosts need their own scheduler pointed at the same URL with the `CRON_SECRET` bearer token.
+- **Deploys:** Netlify runs `npm run build` for every push to `main`. It recognises Next.js by itself, so there is no `netlify.toml`.
+- **Variables:** under Project configuration > Environment variables, set everything from `.env.example` except `ADMIN_EMAIL`, `ADMIN_PASSWORD` (only the seed reads those) and the optional `CONTACT_INSTAGRAM`. The build stops and names any that are missing. A changed value only counts after a new deploy.
+- **Database engine:** `binaryTargets` in `prisma/schema.prisma` adds the engine Netlify's servers need. Without it the build passes, but every page that reads the database fails.
+- **Order cleanup:** `netlify/functions/expire-orders.mts` calls `/api/cron/expire-orders` every hour, on the published site only.
+- **Photo uploads:** one request can carry about 4.5 MB, so the upload form shrinks each of the 6 photos to 700 KB or less.
+- **Speed:** Netlify runs the site's code in Ohio unless a paid (Pro) plan picks another region, and the current database is in Frankfurt, so every query crosses the Atlantic. Keep the two in the same place if pages feel slow.
+
+On another host, call `POST /api/cron/expire-orders` from its own scheduler with the `CRON_SECRET` bearer token, and change `getClientIp` in `src/lib/rate-limit.ts` to the header that host sets for the visitor's address.
