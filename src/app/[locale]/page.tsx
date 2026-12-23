@@ -1,38 +1,12 @@
-import { prisma } from "@/lib/db";
-import type { CatalogJersey } from "@/lib/catalog";
+import type { Metadata } from "next";
+import { loadShirts } from "@/lib/shirts";
+import { languageLinks } from "@/lib/seo";
 import { Shop } from "@/components/Shop";
 
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  return { alternates: languageLinks((await params).locale, "") };
+}
+
 export default async function Home() {
-  const rows = await prisma.jersey.findMany({
-    where: { hidden: false },
-    include: {
-      team: { include: { country: true, league: true } },
-      images: { orderBy: { position: "asc" }, take: 1 },
-    },
-  });
-
-  const jerseys: CatalogJersey[] = rows.map((j) => ({
-    id: j.id,
-    slug: j.slug,
-    season: j.season,
-    seasonStart: j.seasonStart,
-    kit: j.kit,
-    version: j.version,
-    size: j.size,
-    condition: j.condition,
-    priceCents: j.priceCents,
-    playerName: j.playerName,
-    playerNumber: j.playerNumber,
-    status: j.status,
-    createdAt: j.createdAt.toISOString(),
-    team: {
-      name: j.team.name,
-      colorHex: j.team.colorHex,
-      country: { name: j.team.country.name, continent: j.team.country.continent },
-      league: { name: j.team.league.name },
-    },
-    image: j.images[0] ? { url: j.images[0].url } : null,
-  }));
-
-  return <Shop jerseys={jerseys} />;
+  return <Shop jerseys={await loadShirts("AVAILABLE")} />;
 }

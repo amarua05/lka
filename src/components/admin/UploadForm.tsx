@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { Continent, Kit, Version, Size, Condition, Prisma } from "@prisma/client";
+import type { Continent, Kit, Version, Size, Condition, MatchUse, Prisma } from "@prisma/client";
 import { normalize, CONTINENT_LABEL } from "@/lib/catalog";
 import { buttonClasses } from "@/lib/button-styles";
 import { photoUrl } from "@/lib/photo";
@@ -19,7 +19,7 @@ export type AdminTeam = {
 const KIT_OPTIONS: Kit[] = ["HOME", "AWAY", "THIRD", "OTHER"];
 const VERSION_OPTIONS: Version[] = ["AUTHENTIC", "REPLICA"];
 const SIZE_OPTIONS: Size[] = ["XS", "S", "M", "L", "XL", "XXL"];
-const CONDITION_OPTIONS: Condition[] = ["NEW_WITH_TAGS", "USED", "VINTAGE"];
+const CONDITION_OPTIONS: Condition[] = ["NEW_WITH_TAGS", "MINT", "EXCELLENT", "GOOD", "WORN"];
 const CONTINENTS = Object.keys(CONTINENT_LABEL).filter((c) => c !== "OTHERS") as Continent[];
 const MAX_PHOTOS = 6;
 
@@ -74,7 +74,9 @@ export function UploadForm({ teams: initialTeams, jersey }: { teams: AdminTeam[]
   const [kit, setKit] = useState<Kit>(jersey?.kit ?? "HOME");
   const [version, setVersion] = useState<Version>(jersey?.version ?? "REPLICA");
   const [size, setSize] = useState<Size>(jersey?.size ?? "M");
-  const [condition, setCondition] = useState<Condition>(jersey?.condition ?? "USED");
+  const [condition, setCondition] = useState<Condition | "">(jersey?.condition ?? "");
+  const [flaws, setFlaws] = useState(jersey?.flaws ?? "");
+  const [matchUse, setMatchUse] = useState<MatchUse | "">(jersey?.matchUse ?? "");
   const [playerName, setPlayerName] = useState(jersey?.playerName ?? "");
   const [playerNumber, setPlayerNumber] = useState(jersey?.playerNumber ?? "");
   const [notes, setNotes] = useState(jersey?.notes ?? "");
@@ -138,6 +140,9 @@ export function UploadForm({ teams: initialTeams, jersey }: { teams: AdminTeam[]
     setPlayerName("");
     setPlayerNumber("");
     setNotes("");
+    setFlaws("");
+    setCondition("");
+    setMatchUse("");
     setPhotos([]);
   }
 
@@ -172,6 +177,8 @@ export function UploadForm({ teams: initialTeams, jersey }: { teams: AdminTeam[]
       if (playerName) form.set("playerName", playerName);
       if (playerNumber) form.set("playerNumber", playerNumber);
       if (notes) form.set("notes", notes);
+      if (flaws) form.set("flaws", flaws);
+      if (matchUse) form.set("matchUse", matchUse);
       for (const photo of photos) form.append("images", photo.value);
 
       const res = await fetch(jersey ? `/api/admin/jerseys/${jersey.id}` : "/api/admin/jerseys", { method: jersey ? "PUT" : "POST", body: form });
@@ -323,12 +330,21 @@ export function UploadForm({ teams: initialTeams, jersey }: { teams: AdminTeam[]
         </label>
         <label className="block text-sm text-ink">
           Condition
-          <select value={condition} onChange={(e) => setCondition(e.target.value as Condition)} className="mt-1 w-full rounded-sm border border-line bg-card px-3 py-2">
+          <select required value={condition} onChange={(e) => setCondition(e.target.value as Condition)} className="mt-1 w-full rounded-sm border border-line bg-card px-3 py-2">
+            <option value="">choose</option>
             {CONDITION_OPTIONS.map((c) => (
               <option key={c} value={c}>
                 {c.replace(/_/g, " ").toLowerCase()}
               </option>
             ))}
+          </select>
+        </label>
+        <label className="block text-sm text-ink">
+          Match use
+          <select value={matchUse} onChange={(e) => setMatchUse(e.target.value as MatchUse | "")} className="mt-1 w-full rounded-sm border border-line bg-card px-3 py-2">
+            <option value="">none</option>
+            <option value="MATCH_WORN">match-worn</option>
+            <option value="MATCH_ISSUED">match-issued</option>
           </select>
         </label>
         <label className="block text-sm text-ink">
@@ -341,8 +357,12 @@ export function UploadForm({ teams: initialTeams, jersey }: { teams: AdminTeam[]
         </label>
       </div>
       <label className="block text-sm text-ink">
+        Flaws, shown to customers as you write them
+        <textarea rows={2} maxLength={300} placeholder="Small pull on the left sleeve. Write None if you checked and found none." value={flaws} onChange={(e) => setFlaws(e.target.value)} className="mt-1 w-full rounded-sm border border-line bg-card px-3 py-2" />
+      </label>
+      <label className="block text-sm text-ink">
         Notes, shown to customers as you write them
-        <textarea rows={4} maxLength={1000} placeholder="Match-worn, flaws, measurements" value={notes} onChange={(e) => setNotes(e.target.value)} className="mt-1 w-full rounded-sm border border-line bg-card px-3 py-2" />
+        <textarea rows={4} maxLength={1000} placeholder="Who wore it and when, measurements" value={notes} onChange={(e) => setNotes(e.target.value)} className="mt-1 w-full rounded-sm border border-line bg-card px-3 py-2" />
       </label>
 
       <fieldset>

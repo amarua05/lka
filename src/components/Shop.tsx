@@ -4,10 +4,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { FILTER_KEYS, type CatalogJersey, type FilterState, matches, sortCatalog } from "@/lib/catalog";
+import { Link } from "@/i18n/navigation";
+import { FILTER_KEYS, type CatalogJersey, type FilterState, matches } from "@/lib/catalog";
 import { buttonClasses } from "@/lib/button-styles";
 import { Filters } from "./Filters";
-import { JerseyCard } from "./JerseyCard";
+import { ShirtGrid } from "./ShirtGrid";
 import { Search } from "./icons";
 
 // The outlines are about 45 KB, so they only load when someone opens the map.
@@ -34,7 +35,7 @@ export function Shop({ jerseys }: { jerseys: CatalogJersey[] }) {
     window.history.replaceState(null, "", query ? `?${query}` : window.location.pathname);
   };
 
-  const results = useMemo(() => sortCatalog(jerseys.filter((j) => matches(j, filters))), [jerseys, filters]);
+  const results = useMemo(() => jerseys.filter((j) => matches(j, filters)), [jerseys, filters]);
 
   return (
     <main id="main">
@@ -83,14 +84,15 @@ export function Shop({ jerseys }: { jerseys: CatalogJersey[] }) {
         </div>
 
         {results.length ? (
-          <ul className="grid grid-cols-2 gap-x-4 gap-y-8 pb-20 sm:grid-cols-3 sm:gap-x-6 sm:gap-y-10 lg:grid-cols-4">
-            {results.map((j, i) => (
-              <JerseyCard key={j.id} jersey={j} eager={i < 4} />
-            ))}
-          </ul>
+          <ShirtGrid jerseys={results} />
         ) : (
           <p className="py-16 text-lg text-mut">{t("none")}</p>
         )}
+        <p className="pb-20 pt-10">
+          <Link href="/sold" className={buttonClasses("ghost")}>
+            {t("arch")}
+          </Link>
+        </p>
       </div>
     </main>
   );

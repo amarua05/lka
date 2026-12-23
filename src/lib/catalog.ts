@@ -1,4 +1,5 @@
-import type { Continent, Kit, Version, Size, Condition, JerseyStatus } from "@prisma/client";
+import type { Continent, Kit, Version, Size, Condition, JerseyStatus, MatchUse } from "@prisma/client";
+import { TEAM_ALIASES } from "./team-aliases";
 
 export type CatalogJersey = {
   id: string;
@@ -8,12 +9,11 @@ export type CatalogJersey = {
   kit: Kit;
   version: Version;
   size: Size;
-  condition: Condition;
+  matchUse: MatchUse | null;
   priceCents: number;
   playerName: string | null;
   playerNumber: string | null;
   status: JerseyStatus;
-  createdAt: string;
   team: {
     name: string;
     colorHex: string | null;
@@ -38,10 +38,13 @@ export const SIZES: Size[] = ["XS", "S", "M", "L", "XL", "XXL"];
 /** Message keys for the fixed values a shirt can have. */
 export const KIT_KEY: Record<Kit, string> = { HOME: "home", AWAY: "away", THIRD: "third", OTHER: "oth" };
 export const VERSION_KEY: Record<Version, string> = { AUTHENTIC: "au", REPLICA: "re" };
-export const CONDITION_KEY: Record<Condition, string> = { NEW_WITH_TAGS: "new", USED: "used", VINTAGE: "vintage" };
+export const CONDITION_KEY: Record<Condition, string> = { NEW_WITH_TAGS: "new", MINT: "mint", EXCELLENT: "exc", GOOD: "good", WORN: "worn" };
+export const MATCH_KEY: Record<MatchUse, string> = { MATCH_WORN: "mw", MATCH_ISSUED: "mi" };
 
-/** Filter keys, same order as the prototype's K=['c','k','l','t','y','s','p']. */
-export const FILTER_KEYS = ["c", "k", "l", "t", "y", "s", "p"] as const;
+/** Always visible, and behind "More filters". The letters are what the address bar shows. */
+export const MAIN_FILTERS = ["t", "y", "s"] as const;
+export const MORE_FILTERS = ["m", "p", "c", "k", "l"] as const;
+export const FILTER_KEYS = [...MAIN_FILTERS, ...MORE_FILTERS];
 export type FilterKey = (typeof FILTER_KEYS)[number];
 export type FilterState = Partial<Record<FilterKey, string>> & { q?: string };
 
@@ -53,7 +56,10 @@ export function priceBucket(cents: number): "1" | "2" | "3" {
   return "3";
 }
 
-/** The filter-relevant value for a jersey at a given key (prototype's `gv`/`fv`). */
+/** The league to show, or nothing when the admin left it open ("Various" is what the database stores then). */
+export const leagueName = (name: string) => (name === "Various" ? "" : name);
+
+/** The value a filter compares, or nothing when the shirt has none. */
 export function fieldValue(j: CatalogJersey, key: FilterKey): string {
   switch (key) {
     case "c":
@@ -61,7 +67,7 @@ export function fieldValue(j: CatalogJersey, key: FilterKey): string {
     case "k":
       return j.team.country.name;
     case "l":
-      return j.team.league.name;
+      return leagueName(j.team.league.name);
     case "t":
       return j.team.name;
     case "y":
@@ -70,6 +76,8 @@ export function fieldValue(j: CatalogJersey, key: FilterKey): string {
       return j.size;
     case "p":
       return priceBucket(j.priceCents);
+    case "m":
+      return j.matchUse ?? "";
   }
 }
 
@@ -81,21 +89,34 @@ export function matches(j: CatalogJersey, filters: FilterState, skipKey?: Filter
     if (want && fieldValue(j, key) !== want) return false;
   }
   if (filters.q) {
-    const q = normalize(filters.q);
-    const haystack = normalize(
-      [fieldValue(j, "c"), fieldValue(j, "k"), fieldValue(j, "l"), fieldValue(j, "t"), fieldValue(j, "y"), j.playerName ?? ""].join(" "),
+    // Every word typed has to start some word about the shirt, in any order: "man utd", "city 02/03", "worn rashica".
+    const about = words(
+      [
+        ...(["c", "k", "l", "t", "y"] as const).map((key) => fieldValue(j, key)),
+        String(j.seasonStart).slice(2),
+        TEAM_ALIASES[j.team.name] ?? "",
+        j.playerName ?? "",
+        j.playerNumber ?? "",
+        j.kit === "OTHER" ? "" : j.kit,
+        j.matchUse?.replace("_", " ") ?? "",
+      ].join(" "),
     );
-    if (!haystack.includes(q)) return false;
+    if (!words(filters.q).every((typed) => about.some((word) => word.startsWith(typed)))) return false;
   }
   return true;
 }
+
+const PLAIN: Record<string, string> = { ø: "o", ł: "l", đ: "d", ı: "i", æ: "ae", ß: "ss" };
 
 export function normalize(s: string): string {
   return s
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
-    .toLowerCase();
+    .toLowerCase()
+    .replace(/[øłđıæß]/g, (c) => PLAIN[c]);
 }
+
+const words = (s: string) => normalize(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
 /** Option list + counts for one filter pill, matching every OTHER active filter (prototype's `pill`). */
 export function pillOptions(jerseys: CatalogJersey[], filters: FilterState, key: FilterKey): { value: string; count: number }[] {
@@ -103,6 +124,7 @@ export function pillOptions(jerseys: CatalogJersey[], filters: FilterState, key:
   for (const j of jerseys) {
     if (!matches(j, filters, key)) continue;
     const v = fieldValue(j, key);
+    if (!v) continue;
     counts[v] = (counts[v] || 0) + 1;
   }
   const current = filters[key];
@@ -117,10 +139,16 @@ export function pillOptions(jerseys: CatalogJersey[], filters: FilterState, key:
   return values.map((value) => ({ value, count: counts[value] }));
 }
 
-export function sortCatalog(jerseys: CatalogJersey[]): CatalogJersey[] {
-  return [...jerseys].sort((a, b) => {
-    const sold = Number(a.status === "SOLD") - Number(b.status === "SOLD");
-    if (sold !== 0) return sold;
-    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-  });
+/** The shirts most like this one: same team, then league, country, match use and a nearby season. */
+export function similarShirts(shirt: { id: string; seasonStart: number; matchUse: MatchUse | null; team: { name: string; league: { name: string }; country: { name: string } } }, others: CatalogJersey[], count = 4): CatalogJersey[] {
+  const score = (j: CatalogJersey) =>
+    Number(j.team.name === shirt.team.name) * 8 +
+    Number(!!leagueName(j.team.league.name) && j.team.league.name === shirt.team.league.name) * 4 +
+    Number(j.team.country.name === shirt.team.country.name) * 2 +
+    Number(!!j.matchUse && j.matchUse === shirt.matchUse) * 2 +
+    Number(Math.abs(j.seasonStart - shirt.seasonStart) <= 5);
+  return others
+    .filter((j) => j.id !== shirt.id)
+    .sort((a, b) => score(b) - score(a))
+    .slice(0, count);
 }

@@ -13,7 +13,8 @@ export type AdminJersey = {
   size: string;
   kit: string;
   version: string;
-  condition: string;
+  condition: string | null;
+  matchUse: string | null;
   priceCents: number;
   playerName: string | null;
   playerNumber: string | null;
@@ -70,7 +71,8 @@ export function JerseyRow({ jersey }: { jersey: AdminJersey }) {
         <span className="text-ink">{formatMoney(jersey.priceCents / 100, "EUR", "en")}</span>
       </div>
       <p className="mt-1 text-sm text-mut">
-        {jersey.size}, {jersey.kit.toLowerCase()}, {jersey.version === "REPLICA" ? "fan version" : "authentic"}, {jersey.condition.toLowerCase().replaceAll("_", " ")}
+        {jersey.size}, {jersey.kit.toLowerCase()}, {jersey.version === "REPLICA" ? "fan version" : "authentic"}, {jersey.condition?.toLowerCase().replaceAll("_", " ") ?? "no condition set"}
+        {jersey.matchUse ? `, ${jersey.matchUse.toLowerCase().replace("_", "-")}` : ""}
         {jersey.playerName || jersey.playerNumber ? `, ${jersey.playerName ?? ""} ${jersey.playerNumber ?? ""}` : ""}, {jersey.imageCount} photo(s)
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-2">

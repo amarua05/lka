@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
-import { type CatalogJersey, KIT_KEY, VERSION_KEY } from "@/lib/catalog";
+import { type CatalogJersey, KIT_KEY, MATCH_KEY, VERSION_KEY } from "@/lib/catalog";
 import { JerseySvg } from "@/lib/jersey-art";
 import { photoUrl } from "@/lib/photo";
 import { Price } from "./Price";
@@ -10,8 +10,7 @@ import { Price } from "./Price";
 export function JerseyCard({ jersey, eager }: { jersey: CatalogJersey; eager: boolean }) {
   const t = useTranslations();
   const { team } = jersey;
-  const sold = jersey.status === "SOLD";
-  const zoom = `transition-transform duration-500 group-hover:scale-[1.03] ${sold ? "opacity-40" : ""}`;
+  const zoom = "transition-transform duration-500 group-hover:scale-[1.03]";
 
   return (
     <li className="group relative">
@@ -22,7 +21,10 @@ export function JerseyCard({ jersey, eager }: { jersey: CatalogJersey; eager: bo
         ) : (
           <JerseySvg colorHex={team.colorHex} name={jersey.playerName} number={jersey.playerNumber} className={`w-[88%] ${zoom}`} />
         )}
-        {sold && <span className="absolute left-3 top-3 rounded-sm bg-ink px-2.5 py-1 text-sm font-medium text-bg">{t("sold")}</span>}
+        <span className="absolute left-3 right-14 top-3 flex flex-col items-start gap-1.5 text-sm font-medium">
+          {jersey.status === "SOLD" && <span className="rounded-sm bg-ink px-2 py-0.5 text-bg">{t("sold")}</span>}
+          {jersey.matchUse && <span className="rounded-sm bg-ink px-2 py-0.5 text-bg">{t(MATCH_KEY[jersey.matchUse])}</span>}
+        </span>
         <span className="absolute right-3 top-3 rounded-sm border border-org/50 bg-bg px-2 py-0.5 text-sm font-medium">
           <span className="sr-only">{t("size")} </span>
           {jersey.size}

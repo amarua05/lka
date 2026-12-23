@@ -1,8 +1,10 @@
 import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
+import { ContactLinks } from "./ContactLinks";
 import { Mark } from "./Logo";
 import { PayNote } from "./PayNote";
 
-export function Footer({ instagram }: { instagram?: string }) {
+export function Footer(contact: { instagram?: string; email?: string }) {
   const t = useTranslations();
   return (
     <footer className="border-t border-line bg-card">
@@ -28,12 +30,15 @@ export function Footer({ instagram }: { instagram?: string }) {
               {t("tg1")} {t("found")}
             </p>
           </div>
-          {instagram && (
-            <a href={`https://instagram.com/${instagram}`} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center font-medium underline decoration-org/50 underline-offset-4 hover:decoration-ink">
-              Instagram
-            </a>
-          )}
+          <ContactLinks {...contact} />
         </div>
+        <nav aria-label={t("info")} className="mt-6 flex flex-wrap gap-x-6">
+          {(["about", "returns", "privacy", "sold"] as const).map((page) => (
+            <Link key={page} href={`/${page}`} className="inline-flex min-h-11 items-center text-mut hover:text-ink hover:underline hover:underline-offset-4">
+              {t(page === "sold" ? "arch" : page)}
+            </Link>
+          ))}
+        </nav>
       </div>
     </footer>
   );

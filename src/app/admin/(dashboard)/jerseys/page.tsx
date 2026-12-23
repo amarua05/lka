@@ -18,6 +18,7 @@ export default async function AdminJerseysPage() {
     kit: j.kit,
     version: j.version,
     condition: j.condition,
+    matchUse: j.matchUse,
     priceCents: j.priceCents,
     playerName: j.playerName,
     playerNumber: j.playerNumber,

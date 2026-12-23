@@ -20,6 +20,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const t = await getTranslations({ locale });
   const description = `${t("tg2")} ${t("hero2")}`;
   return {
+    metadataBase: new URL(process.env.SITE_URL!),
     title: { default: `${t("title")} | Lost Kits Archive`, template: "%s | Lost Kits Archive" },
     description,
     openGraph: { siteName: "Lost Kits Archive", type: "website", description },
@@ -29,7 +30,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 export default async function LocaleLayout({ children, params }: Params & { children: React.ReactNode }) {
   const { locale } = await params;
   if (!hasLocale(routing.locales, locale)) notFound();
-  const [t, fx, zones, { instagram }] = await Promise.all([getTranslations({ locale }), loadFx(), prisma.shippingZone.findMany(), getContactHandles()]);
+  const [t, fx, zones, contact] = await Promise.all([getTranslations({ locale }), loadFx(), prisma.shippingZone.findMany(), getContactHandles()]);
 
   return (
     <html lang={locale} className={fontVars}>
@@ -41,7 +42,7 @@ export default async function LocaleLayout({ children, params }: Params & { chil
           <AppProvider fx={fx} shipping={Object.fromEntries(zones.map((z) => [z.code, z.priceCents]))}>
             <Header />
             <div className="flex-1">{children}</div>
-            <Footer instagram={instagram} />
+            <Footer {...contact} />
           </AppProvider>
         </NextIntlClientProvider>
       </body>

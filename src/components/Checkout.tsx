@@ -80,6 +80,8 @@ export function Checkout({ countries }: { countries: Country[] }) {
   const zone = countries.find((c) => c.name === country)?.zoneCode;
   const total = zone && items.length ? money(subtotal + shipping[zone]) : "";
   const due = step === "code" ? order!.total : total;
+  const cheapest = Math.min(...Object.values(shipping));
+  const summary = total || (items.length ? t("from", { x: money(subtotal + cheapest) }) : "");
 
   async function send(e: React.FormEvent<HTMLFormElement>, url: string, extra: object) {
     e.preventDefault();
@@ -165,6 +167,10 @@ export function Checkout({ countries }: { countries: Country[] }) {
           <button disabled={busy || items.length === 0} className={buttonClasses("primary", { className: "w-full sm:w-auto" })}>
             {t("send")}
           </button>
+          <div className="max-w-xl space-y-1">
+            {summary && <p className="font-medium">{t("poc", { x: summary })}</p>}
+            <p className="text-mut">{t("codeh")}</p>
+          </div>
         </form>
 
         {step === "code" && (
@@ -208,12 +214,10 @@ export function Checkout({ countries }: { countries: Country[] }) {
                 <dt>{t("ship")}</dt>
                 <dd className={zone ? "" : "text-mut"}>{zone ? money(shipping[zone]) : t("sel")}</dd>
               </div>
-              {total && (
-                <div className="flex justify-between gap-4 text-lg font-medium">
-                  <dt>{t("tot")}</dt>
-                  <dd>{total}</dd>
-                </div>
-              )}
+              <div className="flex justify-between gap-4 text-lg font-medium">
+                <dt>{t("tot")}</dt>
+                <dd>{summary}</dd>
+              </div>
             </dl>
           )}
           {due && <p className="mt-4 text-mut">{t("pay", { x: due })}</p>}

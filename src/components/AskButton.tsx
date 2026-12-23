@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { buttonClasses } from "@/lib/button-styles";
 
 /** Opens an Instagram chat. Instagram can't pre-fill messages, so the text is copied for pasting. */
-export function AskButton({ message, instagram }: { message: string; instagram: string }) {
+export function AskButton({ message, instagram, label, main }: { message: string; instagram: string; label: string; main?: boolean }) {
   const t = useTranslations();
   const [copied, setCopied] = useState(false);
   return (
@@ -15,9 +15,9 @@ export function AskButton({ message, instagram }: { message: string; instagram: 
         target="_blank"
         rel="noopener"
         onClick={() => navigator.clipboard?.writeText(message).then(() => setCopied(true), () => {})}
-        className={buttonClasses("secondary")}
+        className={buttonClasses(main ? "primary" : "secondary")}
       >
-        {t("ask")}
+        {label}
       </a>
       <p role="status" className="text-sm text-mut empty:hidden">
         {copied && t("copied")}

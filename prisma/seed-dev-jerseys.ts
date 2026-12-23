@@ -29,22 +29,22 @@ type Seed = {
 
 const SEEDS: Seed[] = [
   // the prototype's 6 sample jerseys (prisma/seed-dev-jerseys.ts mirrors Sd(...) calls)
-  { team: "Real Madrid", season: "2001/02", seasonStart: 2001, kit: "HOME", version: "REPLICA", size: "L", condition: "VINTAGE", priceCents: 7500, playerName: "ZIDANE", playerNumber: "5" },
-  { team: "AC Milan", season: "1999/00", seasonStart: 1999, kit: "AWAY", version: "AUTHENTIC", size: "M", condition: "VINTAGE", priceCents: 12000, playerName: "SHEVCHENKO", playerNumber: "7" },
-  { team: "Brazil", season: "2002", seasonStart: 2002, kit: "HOME", version: "REPLICA", size: "L", condition: "USED", priceCents: 6500, playerName: "RONALDO", playerNumber: "9" },
+  { team: "Real Madrid", season: "2001/02", seasonStart: 2001, kit: "HOME", version: "REPLICA", size: "L", condition: "EXCELLENT", priceCents: 7500, playerName: "ZIDANE", playerNumber: "5" },
+  { team: "AC Milan", season: "1999/00", seasonStart: 1999, kit: "AWAY", version: "AUTHENTIC", size: "M", condition: "EXCELLENT", priceCents: 12000, playerName: "SHEVCHENKO", playerNumber: "7" },
+  { team: "Brazil", season: "2002", seasonStart: 2002, kit: "HOME", version: "REPLICA", size: "L", condition: "GOOD", priceCents: 6500, playerName: "RONALDO", playerNumber: "9" },
   { team: "Vardar", season: "2015/16", seasonStart: 2015, kit: "HOME", version: "AUTHENTIC", size: "XL", condition: "NEW_WITH_TAGS", priceCents: 4500 },
-  { team: "Liverpool", season: "2005/06", seasonStart: 2005, kit: "THIRD", version: "REPLICA", size: "M", condition: "VINTAGE", priceCents: 9000, playerName: "GERRARD", playerNumber: "8" },
-  { team: "Boca Juniors", season: "1997/98", seasonStart: 1997, kit: "HOME", version: "REPLICA", size: "L", condition: "VINTAGE", priceCents: 8500, status: "SOLD" },
+  { team: "Liverpool", season: "2005/06", seasonStart: 2005, kit: "THIRD", version: "REPLICA", size: "M", condition: "EXCELLENT", priceCents: 9000, playerName: "GERRARD", playerNumber: "8" },
+  { team: "Boca Juniors", season: "1997/98", seasonStart: 1997, kit: "HOME", version: "REPLICA", size: "L", condition: "EXCELLENT", priceCents: 8500, status: "SOLD" },
   // extra coverage: Africa, Asia, Oceania, plus more sizes/years/prices
-  { team: "Al Ahly", season: "2018/19", seasonStart: 2018, kit: "HOME", version: "AUTHENTIC", size: "L", condition: "USED", priceCents: 5500 },
-  { team: "Raja Casablanca", season: "2012/13", seasonStart: 2012, kit: "AWAY", version: "REPLICA", size: "S", condition: "VINTAGE", priceCents: 4000 },
+  { team: "Al Ahly", season: "2018/19", seasonStart: 2018, kit: "HOME", version: "AUTHENTIC", size: "L", condition: "GOOD", priceCents: 5500 },
+  { team: "Raja Casablanca", season: "2012/13", seasonStart: 2012, kit: "AWAY", version: "REPLICA", size: "S", condition: "EXCELLENT", priceCents: 4000 },
   { team: "Al Hilal", season: "2020/21", seasonStart: 2020, kit: "HOME", version: "AUTHENTIC", size: "XL", condition: "NEW_WITH_TAGS", priceCents: 11000 },
-  { team: "Urawa Reds", season: "2007", seasonStart: 2007, kit: "HOME", version: "REPLICA", size: "M", condition: "USED", priceCents: 5000 },
-  { team: "Sydney FC", season: "2010/11", seasonStart: 2010, kit: "HOME", version: "AUTHENTIC", size: "XS", condition: "VINTAGE", priceCents: 7000 },
+  { team: "Urawa Reds", season: "2007", seasonStart: 2007, kit: "HOME", version: "REPLICA", size: "M", condition: "GOOD", priceCents: 5000 },
+  { team: "Sydney FC", season: "2010/11", seasonStart: 2010, kit: "HOME", version: "AUTHENTIC", size: "XS", condition: "EXCELLENT", priceCents: 7000 },
   { team: "Melbourne Victory", season: "2016/17", seasonStart: 2016, kit: "AWAY", version: "REPLICA", size: "XXL", condition: "NEW_WITH_TAGS", priceCents: 3500 },
-  { team: "Barcelona", season: "2008/09", seasonStart: 2008, kit: "HOME", version: "AUTHENTIC", size: "M", condition: "VINTAGE", priceCents: 15000, playerName: "MESSI", playerNumber: "10" },
-  { team: "Manchester United", season: "1998/99", seasonStart: 1998, kit: "HOME", version: "REPLICA", size: "L", condition: "VINTAGE", priceCents: 9500, status: "SOLD" },
-  { team: "Bayern Munich", season: "2013/14", seasonStart: 2013, kit: "HOME", version: "AUTHENTIC", size: "XL", condition: "USED", priceCents: 8000 },
+  { team: "Barcelona", season: "2008/09", seasonStart: 2008, kit: "HOME", version: "AUTHENTIC", size: "M", condition: "EXCELLENT", priceCents: 15000, playerName: "MESSI", playerNumber: "10" },
+  { team: "Manchester United", season: "1998/99", seasonStart: 1998, kit: "HOME", version: "REPLICA", size: "L", condition: "EXCELLENT", priceCents: 9500, status: "SOLD" },
+  { team: "Bayern Munich", season: "2013/14", seasonStart: 2013, kit: "HOME", version: "AUTHENTIC", size: "XL", condition: "GOOD", priceCents: 8000 },
   { team: "Flamengo", season: "2019", seasonStart: 2019, kit: "HOME", version: "REPLICA", size: "S", condition: "NEW_WITH_TAGS", priceCents: 4500 },
 ];
 

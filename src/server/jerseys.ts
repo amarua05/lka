@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Kit, Version, Size, Condition, JerseyStatus, type JerseyImage, type Prisma } from "@prisma/client";
+import { Kit, Version, Size, Condition, JerseyStatus, MatchUse, type JerseyImage, type Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { uploadJerseyImage, destroyImage } from "@/lib/cloudinary";
 import { HttpError } from "./orders";
@@ -24,7 +24,9 @@ const jerseySchema = z.object({
   kit: z.nativeEnum(Kit),
   version: z.nativeEnum(Version),
   size: z.nativeEnum(Size),
-  condition: z.nativeEnum(Condition),
+  condition: z.nativeEnum(Condition).optional(),
+  flaws: z.string().trim().max(600).optional(),
+  matchUse: z.nativeEnum(MatchUse).optional(),
   priceCents: z.coerce.number().int().positive(),
   playerName: z.string().trim().max(14).optional(),
   playerNumber: z.string().trim().max(2).optional(),
@@ -58,7 +60,7 @@ async function parseJersey(raw: unknown) {
   const input = jerseySchema.parse(raw);
   const team = await prisma.team.findUnique({ where: { id: input.teamId } });
   if (!team) throw new HttpError(400, "team");
-  return { team, fields: { ...input, seasonStart: deriveSeasonStart(input.season), playerName: input.playerName || null, playerNumber: input.playerNumber || null, notes: input.notes || null } };
+  return { team, fields: { ...input, seasonStart: deriveSeasonStart(input.season), playerName: input.playerName || null, playerNumber: input.playerNumber || null, notes: input.notes || null, flaws: input.flaws || null, condition: input.condition ?? null, matchUse: input.matchUse ?? null } };
 }
 
 /** Uploads the new photos, keeps the ones the shirt already has, and returns them all in order. */

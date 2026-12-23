@@ -13,7 +13,7 @@ Next.js 15 (App Router) + TypeScript + Prisma + PostgreSQL. One-of-one football 
 5. `npm run db:seed:dev-jerseys` (optional — a few sample jerseys so the storefront has something to show without going through Upload first)
 6. `npm run dev` then open http://localhost:3000, or `/admin` to sign in with `ADMIN_EMAIL`/`ADMIN_PASSWORD`
 
-Without `RESEND_API_KEY` the emailed codes are printed in the terminal, so you can test checkout without sending mail. `npm test` checks how prices are written in each language, the owner's new-order email, how a visitor's address is read for the rate limits, that a photo upload that hangs is tried again, and that every admin page and route requires a sign-in.
+Without `RESEND_API_KEY` the emailed codes are printed in the terminal, so you can test checkout without sending mail. `npm test` checks how prices are written in each language, search and filters, the owner's new-order email, how a visitor's address is read for the rate limits, that a photo upload that hangs is tried again, and that every admin page and route requires a sign-in.
 
 ## Structure
 
@@ -46,7 +46,10 @@ src/app/admin/                admin panel (plain English, no locale prefix)
 - Prices are stored in euro cents. The order saves the exchange rate and the amount the customer pays in MKD or ALL. Both FX rates are editable from `/admin/settings`.
 - Codes are 6 digits, hashed, expire in 10 minutes, 5 attempts. `POST /api/cron/expire-orders` (bearer-token protected) sweeps orders whose code expired without ever being verified. Netlify calls it every hour.
 - `POST /api/orders`, the verify route, and admin login are all rate-limited per IP (and per email for order creation), backed by a DB table so limits hold across serverless instances.
-- A jersey's notes (match-worn, flaws, measurements) are shown to customers exactly as written, in all three languages.
+- Condition is New with tags, Mint, Excellent, Good or Worn. It's hidden until someone has graded the shirt. Match-worn and match-issued are a separate field, with a badge and a filter.
+- Sold shirts leave the shop and are listed on `/sold`.
+- Search nicknames ("man utd") are in `src/lib/team-aliases.ts`. The league "Various" means unknown and is never shown.
+- A jersey's notes and flaws are shown to customers exactly as written, in all three languages.
 - The version `REPLICA` is shown as "Fan version", because "replica" can read as a fake in Macedonian and Albanian.
 - Editing a jersey keeps its web address, so shared links still work, and existing orders keep the title and price they were placed with.
 - A jersey can't be deleted (`409`) while it's in any order that hasn't expired. Deleting one also removes its Cloudinary photos and any expired orders for it, which were never confirmed.
@@ -56,14 +59,14 @@ src/app/admin/                admin panel (plain English, no locale prefix)
 
 ## Known gaps
 
-- There is no privacy, returns or terms page, although checkout collects names, addresses, phone numbers and emails.
+- The about, returns and privacy texts in `src/lib/info-pages.ts` are drafts. The privacy page still needs the seller's legal name and address.
 
 Small, intentionally deferred:
 
 - No "resend code" endpoint — the checkout UI's recovery path is to resubmit the shipping form, which always issues a fresh code.
 - `AdminRole` (`OWNER`/`STAFF`) exists in the schema but every signed-in admin currently has identical permissions.
 - `BlockedContact` has no admin UI yet.
-- New countries created via the admin "add new team" flow default to not-shippable — there's no UI yet for editing which countries are shippable or which shipping zone they belong to.
+- New countries created via the admin "add new team" flow default to not-shippable. Tick them in `/admin/settings` to ship there; their shipping zone can't be edited yet.
 - Country names are in English in all three languages.
 
 ## Before launch
@@ -72,7 +75,9 @@ Small, intentionally deferred:
 - [x] Change the example admin password in `/admin/settings`.
 - [x] Replace the sample shirts with real ones.
 - [ ] In `/admin/settings`, set the owner's address for new-order emails and confirm the shipping prices and the exchange rates.
-- [ ] Confirm that cash on delivery works in every country marked shippable (198 after seeding).
+- [ ] Ask the post office where it collects cash on delivery, then tick only those countries in `/admin/settings` (198 after seeding).
+- [ ] Have the seller approve the returns, privacy and about texts, and enter a public contact email in `/admin/settings`.
+- [ ] Grade the shirts that have no condition yet.
 - [ ] Have a native speaker read `messages/mk.json`, `messages/sq.json` and the emails in `src/lib/templates.ts`.
 - [x] Set the variables in Netlify (see Hosting), with new secrets. A new production database also needs `npm run db:seed` run against it once.
 - [ ] Turn off the "Powered by Netlify" badge that floats over the shop: Project configuration > General > Powered by Netlify badge. Free teams created on or after 30 October 2026 need a paid plan for that.

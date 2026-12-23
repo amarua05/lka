@@ -10,6 +10,7 @@ type Settings = {
   shippingWorldEuros: number;
   instagram: string;
   orderEmail: string;
+  contactEmail: string;
 };
 
 export function SettingsForm({ initial }: { initial: Settings }) {
@@ -48,6 +49,10 @@ export function SettingsForm({ initial }: { initial: Settings }) {
       <label className="block text-sm text-ink">
         Email new orders to
         <input type="email" required {...field("orderEmail")} className="mt-1 w-full rounded-sm border border-line bg-card px-3 py-2" />
+      </label>
+      <label className="block text-sm text-ink">
+        Public contact email, shown in the footer (leave empty to hide it)
+        <input type="email" {...field("contactEmail")} className="mt-1 w-full rounded-sm border border-line bg-card px-3 py-2" />
       </label>
       <label className="block text-sm text-ink">
         Instagram username

@@ -34,10 +34,18 @@ enum Version {
   REPLICA
 }
 
+// How worn it is, best first. Age is what the season is for.
 enum Condition {
   NEW_WITH_TAGS
-  USED
-  VINTAGE
+  MINT
+  EXCELLENT
+  GOOD
+  WORN
+}
+
+enum MatchUse {
+  MATCH_WORN
+  MATCH_ISSUED
 }
 
 enum Size {
@@ -135,11 +143,13 @@ model Jersey {
   kit          Kit
   version      Version
   size         Size
-  condition    Condition
+  condition    Condition? // null until the seller has graded it, and then not shown
+  flaws        String? // shown to customers as written
+  matchUse     MatchUse?
   priceCents   Int // euro cents
   playerName   String?
   playerNumber String?
-  notes        String? // shown to customers as written, e.g. match-worn, flaws, measurements
+  notes        String? // shown to customers as written, e.g. its story or measurements
   status       JerseyStatus @default(AVAILABLE)
   hidden       Boolean      @default(false) // admin can hide sold or draft items
   images       JerseyImage[]
