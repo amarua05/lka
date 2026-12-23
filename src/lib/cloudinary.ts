@@ -6,11 +6,15 @@ cloudinary.config({
   api_secret: process.env.CLOUDINARY_API_SECRET,
 });
 
+/** When several photos go up at once, one connection sometimes hangs. Three short tries fit in Netlify's 60 seconds; the default is one try of a minute. */
 export async function uploadJerseyImage(dataUri: string): Promise<{ url: string; publicId: string }> {
-  const result = await cloudinary.uploader.upload(dataUri, {
-    folder: "lka/jerseys",
-    transformation: [{ width: 1600, height: 1600, crop: "limit", quality: "auto:good", fetch_format: "auto" }],
-  });
+  const upload = () =>
+    cloudinary.uploader.upload(dataUri, {
+      folder: "lka/jerseys",
+      timeout: 12_000,
+      transformation: [{ width: 1600, height: 1600, crop: "limit", quality: "auto:good", fetch_format: "auto" }],
+    });
+  const result = await upload().catch(upload).catch(upload);
   return { url: result.secure_url, publicId: result.public_id };
 }
 
