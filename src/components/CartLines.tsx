@@ -21,16 +21,17 @@ export type CartLine = {
 
 /** The saved cart with live prices and stock. Null while loading. */
 export function useCartLines() {
-  const { cart } = useApp();
+  const { ready, cart } = useApp();
   const [lines, setLines] = useState<CartLine[] | "error" | null>(null);
   useEffect(() => {
+    if (!ready) return;
     let stale = false;
     const load = cart.length ? fetch(`/api/jerseys?ids=${cart.join(",")}`).then((r) => (r.ok ? r.json() : "error")) : Promise.resolve([]);
     load.catch(() => "error").then((result) => !stale && setLines(result));
     return () => {
       stale = true;
     };
-  }, [cart]);
+  }, [ready, cart]);
   return lines;
 }
 

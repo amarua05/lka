@@ -126,6 +126,7 @@ export function Checkout({ countries }: { countries: Country[] }) {
   if (step === "gone") return <Notice title={t("gone")} href="/cart" action={t("viewCart")} />;
   if (ready && cart.length === 0) return <Notice title={t("empty")} action={t("seeAll")} />;
   if (lines === "error") return <Notice title={t("errServer")} action={t("seeAll")} />;
+  if (step === "form" && lines && items.length === 0) return <Notice title={t("gone")} href="/cart" action={t("viewCart")} />;
 
   const alert = error && (
     <p role="alert" className="text-bad">
@@ -161,7 +162,7 @@ export function Checkout({ countries }: { countries: Country[] }) {
             <Field label={t("zip")} name="postalCode" autoComplete="postal-code" required minLength={2} />
           </div>
           {alert}
-          <button disabled={busy} className={buttonClasses("primary", { className: "w-full sm:w-auto" })}>
+          <button disabled={busy || items.length === 0} className={buttonClasses("primary", { className: "w-full sm:w-auto" })}>
             {t("send")}
           </button>
         </form>

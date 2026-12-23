@@ -71,10 +71,11 @@ Small, intentionally deferred:
 - [ ] Verify a domain in Resend and set `EMAIL_FROM` to an address on it. The sandbox sender only delivers to the Resend account's own address, so customers would never get their code.
 - [x] Change the example admin password in `/admin/settings`.
 - [x] Replace the sample shirts with real ones.
-- [ ] In `/admin/settings`, set the owner's address for new-order emails and confirm the Instagram handle, the shipping prices and the exchange rates.
+- [ ] In `/admin/settings`, set the owner's address for new-order emails and confirm the shipping prices and the exchange rates.
 - [ ] Confirm that cash on delivery works in every country marked shippable (198 after seeding).
 - [ ] Have a native speaker read `messages/mk.json`, `messages/sq.json` and the emails in `src/lib/templates.ts`.
 - [x] Set the variables in Netlify (see Hosting), with new secrets. A new production database also needs `npm run db:seed` run against it once.
+- [ ] Turn off the "Powered by Netlify" badge that floats over the shop: Project configuration > General > Powered by Netlify badge. Free teams created on or after 30 October 2026 need a paid plan for that.
 - [ ] Give local development its own database (a Neon branch) once real orders come in. Until then `npm run dev` changes the live shop, and `npm run db:seed:dev-jerseys` would put the samples back in it.
 
 ## Database changes
