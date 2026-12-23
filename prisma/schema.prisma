@@ -1,6 +1,7 @@
 generator client {
-  provider      = "prisma-client-js"
-  binaryTargets = ["native", "rhel-openssl-3.0.x"] // the second is what Netlify's functions run on
+  provider        = "prisma-client-js"
+  previewFeatures = ["relationJoins"] // related tables come in one trip: Netlify's servers are an ocean away from the database
+  binaryTargets   = ["native", "rhel-openssl-3.0.x"] // the second is what Netlify's functions run on
 }
 
 datasource db {
