@@ -138,6 +138,7 @@ model Jersey {
   priceCents   Int // euro cents
   playerName   String?
   playerNumber String?
+  notes        String? // shown to customers as written, e.g. match-worn, flaws, measurements
   status       JerseyStatus @default(AVAILABLE)
   hidden       Boolean      @default(false) // admin can hide sold or draft items
   images       JerseyImage[]

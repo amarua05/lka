@@ -78,6 +78,7 @@ export default async function JerseyPage({ params }: Props) {
             {instagram && <AskButton instagram={instagram} message={t("hi", { x: `${name} (${t("size")} ${jersey.size})` })} />}
           </div>
           <PayNote className="mt-4 text-mut" />
+          {jersey.notes && <p className="mt-6 whitespace-pre-line">{jersey.notes}</p>}
           <dl className="mt-6 divide-y divide-line border-y border-line">
             {facts.map(([label, value]) => (
               <div key={label} className="flex justify-between gap-6 py-3">

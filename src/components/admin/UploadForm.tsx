@@ -77,6 +77,7 @@ export function UploadForm({ teams: initialTeams, jersey }: { teams: AdminTeam[]
   const [condition, setCondition] = useState<Condition>(jersey?.condition ?? "USED");
   const [playerName, setPlayerName] = useState(jersey?.playerName ?? "");
   const [playerNumber, setPlayerNumber] = useState(jersey?.playerNumber ?? "");
+  const [notes, setNotes] = useState(jersey?.notes ?? "");
   const [photos, setPhotos] = useState<Photo[]>(jersey?.images.map((img) => ({ url: photoUrl(img.url, 400), value: img.id })) ?? []);
   const backToList = jersey && `/admin/jerseys#${jersey.id}`;
 
@@ -136,6 +137,7 @@ export function UploadForm({ teams: initialTeams, jersey }: { teams: AdminTeam[]
     setPriceEuros("");
     setPlayerName("");
     setPlayerNumber("");
+    setNotes("");
     setPhotos([]);
   }
 
@@ -169,6 +171,7 @@ export function UploadForm({ teams: initialTeams, jersey }: { teams: AdminTeam[]
       form.set("priceCents", String(Math.round(Number(priceEuros) * 100)));
       if (playerName) form.set("playerName", playerName);
       if (playerNumber) form.set("playerNumber", playerNumber);
+      if (notes) form.set("notes", notes);
       for (const photo of photos) form.append("images", photo.value);
 
       const res = await fetch(jersey ? `/api/admin/jerseys/${jersey.id}` : "/api/admin/jerseys", { method: jersey ? "PUT" : "POST", body: form });
@@ -303,7 +306,7 @@ export function UploadForm({ teams: initialTeams, jersey }: { teams: AdminTeam[]
           <select value={version} onChange={(e) => setVersion(e.target.value as Version)} className="mt-1 w-full rounded-sm border border-line bg-card px-3 py-2">
             {VERSION_OPTIONS.map((v) => (
               <option key={v} value={v}>
-                {v}
+                {v === "REPLICA" ? "FAN VERSION" : v}
               </option>
             ))}
           </select>
@@ -337,6 +340,10 @@ export function UploadForm({ teams: initialTeams, jersey }: { teams: AdminTeam[]
           <input maxLength={2} inputMode="numeric" value={playerNumber} onChange={(e) => setPlayerNumber(e.target.value)} className="mt-1 w-full rounded-sm border border-line bg-card px-3 py-2" />
         </label>
       </div>
+      <label className="block text-sm text-ink">
+        Notes, shown to customers as you write them
+        <textarea rows={4} maxLength={1000} placeholder="Match-worn, flaws, measurements" value={notes} onChange={(e) => setNotes(e.target.value)} className="mt-1 w-full rounded-sm border border-line bg-card px-3 py-2" />
+      </label>
 
       <fieldset>
         <legend className="text-sm text-ink">

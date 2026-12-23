@@ -13,7 +13,7 @@ Next.js 15 (App Router) + TypeScript + Prisma + PostgreSQL. One-of-one football 
 5. `npm run db:seed:dev-jerseys` (optional — a few sample jerseys so the storefront has something to show without going through Upload first)
 6. `npm run dev` then open http://localhost:3000, or `/admin` to sign in with `ADMIN_EMAIL`/`ADMIN_PASSWORD`
 
-Without `RESEND_API_KEY` the emailed codes are printed in the terminal, so you can test checkout without sending mail. `npm test` checks how prices are written in each language, the owner's new-order email, how a visitor's address is read for the rate limits, and that every admin page and route requires a sign-in.
+Without `RESEND_API_KEY` the emailed codes are printed in the terminal, so you can test checkout without sending mail. `npm test` checks how prices are written in each language, the owner's new-order email, how a visitor's address is read for the rate limits, that a photo upload that hangs is tried again, and that every admin page and route requires a sign-in.
 
 ## Structure
 
@@ -46,6 +46,8 @@ src/app/admin/                admin panel (plain English, no locale prefix)
 - Prices are stored in euro cents. The order saves the exchange rate and the amount the customer pays in MKD or ALL. Both FX rates are editable from `/admin/settings`.
 - Codes are 6 digits, hashed, expire in 10 minutes, 5 attempts. `POST /api/cron/expire-orders` (bearer-token protected) sweeps orders whose code expired without ever being verified. Netlify calls it every hour.
 - `POST /api/orders`, the verify route, and admin login are all rate-limited per IP (and per email for order creation), backed by a DB table so limits hold across serverless instances.
+- A jersey's notes (match-worn, flaws, measurements) are shown to customers exactly as written, in all three languages.
+- The version `REPLICA` is shown as "Fan version", because "replica" can read as a fake in Macedonian and Albanian.
 - Editing a jersey keeps its web address, so shared links still work, and existing orders keep the title and price they were placed with.
 - A jersey can't be deleted (`409`) while it's in any order that hasn't expired. Deleting one also removes its Cloudinary photos and any expired orders for it, which were never confirmed.
 - Changing the admin password in `/admin/settings` signs out every other browser. If it's forgotten, run `node -p "require('bcryptjs').hashSync('the new password', 12)"` and paste the result into that admin's `passwordHash` in `npm run db:studio`.
@@ -67,13 +69,13 @@ Small, intentionally deferred:
 ## Before launch
 
 - [ ] Verify a domain in Resend and set `EMAIL_FROM` to an address on it. The sandbox sender only delivers to the Resend account's own address, so customers would never get their code.
-- [ ] Change the example admin password in `/admin/settings`.
-- [ ] Delete the sample shirts in `/admin/jerseys` (expired test orders go with them), then upload real ones with photos. Test orders in any other state need `npm run db:studio`.
+- [x] Change the example admin password in `/admin/settings`.
+- [x] Replace the sample shirts with real ones.
 - [ ] In `/admin/settings`, set the owner's address for new-order emails and confirm the Instagram handle, the shipping prices and the exchange rates.
 - [ ] Confirm that cash on delivery works in every country marked shippable (198 after seeding).
 - [ ] Have a native speaker read `messages/mk.json`, `messages/sq.json` and the emails in `src/lib/templates.ts`.
-- [ ] Set the variables in Netlify (see Hosting), with new secrets. A new production database also needs `npm run db:seed` run against it once.
-- [ ] Give local development its own database (a Neon branch) once real orders come in. Until then `npm run dev` changes the live shop.
+- [x] Set the variables in Netlify (see Hosting), with new secrets. A new production database also needs `npm run db:seed` run against it once.
+- [ ] Give local development its own database (a Neon branch) once real orders come in. Until then `npm run dev` changes the live shop, and `npm run db:seed:dev-jerseys` would put the samples back in it.
 
 ## Database changes
 

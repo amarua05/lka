@@ -28,6 +28,7 @@ const jerseySchema = z.object({
   priceCents: z.coerce.number().int().positive(),
   playerName: z.string().trim().max(14).optional(),
   playerNumber: z.string().trim().max(2).optional(),
+  notes: z.string().trim().max(2000).optional(), // the form stops at 1000, but every line break arrives as two characters
 });
 
 /** Picks the first free slug, appending -2, -3, ... on collision (live admin input can repeat team/season/kit at a different size). */
@@ -57,7 +58,7 @@ async function parseJersey(raw: unknown) {
   const input = jerseySchema.parse(raw);
   const team = await prisma.team.findUnique({ where: { id: input.teamId } });
   if (!team) throw new HttpError(400, "team");
-  return { team, fields: { ...input, seasonStart: deriveSeasonStart(input.season), playerName: input.playerName || null, playerNumber: input.playerNumber || null } };
+  return { team, fields: { ...input, seasonStart: deriveSeasonStart(input.season), playerName: input.playerName || null, playerNumber: input.playerNumber || null, notes: input.notes || null } };
 }
 
 /** Uploads the new photos, keeps the ones the shirt already has, and returns them all in order. */
