@@ -59,7 +59,7 @@ src/app/admin/                admin panel (plain English, no locale prefix)
 
 ## Known gaps
 
-- The about, returns and privacy texts in `src/lib/info-pages.ts` are drafts. The privacy page still needs the seller's legal name and address.
+- The about, returns and privacy texts in `src/lib/info-pages.ts` are drafts until the seller has approved them.
 
 Small, intentionally deferred:
 
